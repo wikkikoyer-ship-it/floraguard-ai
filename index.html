@@ -108,6 +108,31 @@
     .btn-soft { background: #edf2ed; color: var(--ink); }
     .btn-danger { background: #ffebee; color: var(--danger); }
 
+    .cup-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+      margin-bottom: 12px;
+    }
+
+    .cup-btn {
+      border: 1px solid #c7d4c8;
+      background: #f9fbf9;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .cup-btn.active {
+      background: #e1f5fe;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     input, textarea, select {
       width: 100%;
       padding: 10px 12px;
@@ -177,6 +202,18 @@
       display: none;
     }
 
+    .ok-banner {
+      background: #e8f5e9;
+      border: 1px solid #a5d6a7;
+      color: var(--primary);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-top: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: none;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -241,13 +278,20 @@
 
       <!-- CONTROL VISUAL DE RIEGO -->
       <div class="card">
-        <div class="row" style="justify-content: space-between;">
-          <div>
+        <div class="row" style="justify-content: space-between; align-items: flex-start;">
+          <div style="flex: 1; min-width: 180px;">
             <div class="muted" style="font-weight: 700;">CONTROL DE RIEGO</div>
             <div id="detailWaterText" style="font-weight: 700; font-size: 1rem;"></div>
             <div id="detailWaterSub" class="muted"></div>
           </div>
           <button class="btn btn-blue" id="btnWaterDetail">💧 Regada hoy</button>
+        </div>
+
+        <div id="waterConfirmBox" class="ok-banner"></div>
+
+        <div id="waterLogsBox" style="margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px;">
+          <div class="muted" style="font-weight: 700; margin-bottom: 6px;">ÚLTIMOS RIEGOS</div>
+          <div id="waterLogsList" class="muted">Sin riegos registrados aún.</div>
         </div>
       </div>
 
@@ -272,6 +316,42 @@
       </div>
     </section>
   </main>
+
+  <!-- MODAL REGISTRAR RIEGO EN TAZAS -->
+  <div class="modal-backdrop" id="modalWater">
+    <div class="modal">
+      <h3 style="margin-top: 0;">💧 Registrar riego</h3>
+      <div id="waterModalPlantName" class="muted" style="margin-bottom: 10px; font-weight: 600;"></div>
+
+      <label>Cantidad de agua (en tazas)</label>
+      <div class="cup-grid" id="cupPresetGrid">
+        <button type="button" class="cup-btn" data-cup="1/4 taza">1/4 taza</button>
+        <button type="button" class="cup-btn" data-cup="1/3 taza">1/3 taza</button>
+        <button type="button" class="cup-btn active" data-cup="1/2 taza">1/2 taza</button>
+        <button type="button" class="cup-btn" data-cup="3/4 taza">3/4 taza</button>
+        <button type="button" class="cup-btn" data-cup="1 taza">1 taza</button>
+        <button type="button" class="cup-btn" data-cup="1 1/2 tazas">1 1/2 tazas</button>
+        <button type="button" class="cup-btn" data-cup="2 tazas">2 tazas</button>
+        <button type="button" class="cup-btn" data-cup="Rociado leve">Rociado leve</button>
+        <button type="button" class="cup-btn" data-cup="custom">Otra medida...</button>
+      </div>
+
+      <div id="customCupWrap" class="hidden">
+        <label>Medida personalizada en tazas</label>
+        <input type="text" id="inputCustomCup" placeholder="Ej: 1/8 taza o 2 1/4 tazas" />
+      </div>
+
+      <label>Nota de riego (opcional)</label>
+      <input type="text" id="inputWaterNote" placeholder="Ej: Sustrato seco en superficie, salió un poco por drenaje" />
+
+      <div id="waterSavedFeedback" class="ok-banner"></div>
+
+      <div class="row" style="justify-content: flex-end; margin-top: 8px;">
+        <button class="btn btn-soft" id="btnCancelWater">Cancelar</button>
+        <button class="btn btn-blue" id="btnConfirmWater">Guardar riego</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL NUEVA PLANTA -->
   <div class="modal-backdrop" id="modalNewPlant">
@@ -311,7 +391,7 @@
       <hr style="border: none; border-top: 1px solid var(--border); margin: 12px 0;" />
 
       <strong>Respaldo de Historial (JSON)</strong>
-      <p class="muted">Exporta todas tus plantas, fotos comprimidas y diagnósticos, o impórtalos si cambias de navegador.</p>
+      <p class="muted">Exporta todas tus plantas, fotos comprimidas, riegos y diagnósticos, o impórtalos si cambias de navegador.</p>
       <div class="row">
         <button class="btn btn-soft" style="flex: 1;" id="btnExportJson">⬇️ Exportar JSON</button>
         <button class="btn btn-soft" style="flex: 1;" id="btnImportJson">⬆️ Importar JSON</button>
@@ -332,6 +412,9 @@
 
     let db = null;
     let currentPlantId = null;
+    let waterTargetPlantId = null;
+    let selectedCupAmount = "1/2 taza";
+    let lastWaterConfirmationText = "";
 
     const $ = (id) => document.getElementById(id);
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -411,35 +494,94 @@
 
     function getWaterBadge(plant) {
       const cycle = Number(plant.waterCycleDays || 7);
+      const lastLog = (plant.wateringLogs && plant.wateringLogs[0]) || null;
+      const lastAmount = lastLog && lastLog.amount ? ` (${lastLog.amount})` : "";
+
       if (!plant.lastWateredAt) {
-        return { label: "Sin riego registrado", cls: "badge-warn", sub: "Toca Regada hoy al regar" };
+        return { label: "Sin riego registrado", cls: "badge-warn", sub: "Toca Regada hoy para registrar en tazas" };
       }
       const d = daysSince(plant.lastWateredAt);
       if (d >= cycle) {
         return {
-          label: `Regada hace ${d} día${d === 1 ? "" : "s"} (toca revisar)`,
+          label: `Regada hace ${d} día${d === 1 ? "" : "s"}${lastAmount} · revisar`,
           cls: "badge-warn",
           sub: `Ciclo estimado: cada ${cycle} días`
         };
       }
       return {
-        label: `Regada hace ${d} día${d === 1 ? "" : "s"}`,
+        label: `Regada hace ${d} día${d === 1 ? "" : "s"}${lastAmount}`,
         cls: "badge-water",
         sub: `Ciclo estimado: cada ${cycle} días`
       };
     }
 
-    async function markWateredToday(plantId, e) {
+    function openWaterModal(plantId, e) {
       if (e) e.stopPropagation();
-      const plants = await getAllPlants();
-      const plant = plants.find((p) => p.id === plantId);
-      if (!plant) return;
-      plant.lastWateredAt = new Date().toISOString();
-      await putPlant(plant);
-      await renderHome();
-      if (currentPlantId === plantId) {
-        await renderDetail(plantId);
+      getAllPlants().then((plants) => {
+        const plant = plants.find((p) => p.id === plantId);
+        if (!plant) return;
+        waterTargetPlantId = plant.id;
+        $("waterModalPlantName").textContent = `Planta: ${plant.name}`;
+        $("inputWaterNote").value = "";
+        $("inputCustomCup").value = "";
+        $("waterSavedFeedback").style.display = "none";
+        $("waterSavedFeedback").textContent = "";
+
+        const defaultPreset = "1/2 taza";
+        selectedCupAmount = defaultPreset;
+        $("customCupWrap").classList.add("hidden");
+        document.querySelectorAll("#cupPresetGrid .cup-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.cup === defaultPreset);
+        });
+
+        $("modalWater").style.display = "flex";
+      });
+    }
+
+    async function confirmWaterModal() {
+      if (!waterTargetPlantId) return;
+      let amount = selectedCupAmount;
+      if (selectedCupAmount === "custom") {
+        const raw = $("inputCustomCup").value.trim();
+        if (!raw) {
+          alert("Escribe la cantidad en tazas (por ejemplo: 1/8 taza o 2 tazas).");
+          return;
+        }
+        amount = raw.toLowerCase().includes("taza") ? raw : `${raw} tazas`;
       }
+
+      const note = $("inputWaterNote").value.trim();
+      const plants = await getAllPlants();
+      const plant = plants.find((p) => p.id === waterTargetPlantId);
+      if (!plant) return;
+
+      const nowIso = new Date().toISOString();
+      const entry = {
+        id: "water_" + Date.now(),
+        wateredAt: nowIso,
+        amount,
+        note
+      };
+
+      plant.lastWateredAt = nowIso;
+      plant.wateringLogs = [entry, ...(plant.wateringLogs || [])];
+      await putPlant(plant);
+
+      const fechaFmt = new Date(nowIso).toLocaleString("es-CL");
+      const msg = `Registrado: ${plant.name} regada hoy con ${amount}${note ? ` — "${note}"` : ""} (${fechaFmt}).`;
+      lastWaterConfirmationText = msg;
+
+      $("waterSavedFeedback").textContent = msg;
+      $("waterSavedFeedback").style.display = "block";
+
+      await renderHome();
+      if (currentPlantId === plant.id) {
+        await renderDetail(plant.id);
+      }
+
+      setTimeout(() => {
+        $("modalWater").style.display = "none";
+      }, 900);
     }
 
     async function renderHome() {
@@ -481,7 +623,7 @@
               <span class="badge ${w.cls}">${w.label}</span>
             </div>
           </div>
-          <button class="btn btn-blue" style="padding: 8px 10px; font-size: 0.82rem;" onclick="markWateredToday('${p.id}', event)">💧 Hoy</button>
+          <button type="button" class="btn btn-blue" style="padding: 8px 10px; font-size: 0.82rem;" onclick="openWaterModal('${p.id}', event)">💧 Hoy</button>
         `;
         container.appendChild(card);
       });
@@ -491,6 +633,11 @@
       const plants = await getAllPlants();
       const plant = plants.find((p) => p.id === plantId);
       if (!plant) return renderHome();
+
+      const isNewPlantView = currentPlantId !== plant.id;
+      if (isNewPlantView) {
+        lastWaterConfirmationText = "";
+      }
 
       currentPlantId = plant.id;
       showError("");
@@ -504,7 +651,30 @@
       const w = getWaterBadge(plant);
       $("detailWaterText").textContent = w.label;
       $("detailWaterSub").textContent = w.sub;
-      $("btnWaterDetail").onclick = () => markWateredToday(plant.id);
+      $("btnWaterDetail").onclick = (e) => openWaterModal(plant.id, e);
+
+      const confirmBox = $("waterConfirmBox");
+      if (lastWaterConfirmationText) {
+        confirmBox.textContent = lastWaterConfirmationText;
+        confirmBox.style.display = "block";
+      } else {
+        confirmBox.textContent = "";
+        confirmBox.style.display = "none";
+      }
+
+      const wLogs = plant.wateringLogs || [];
+      const wLogsList = $("waterLogsList");
+      if (!wLogs.length) {
+        wLogsList.innerHTML = `<div class="muted">Sin riegos registrados aún. Toca "Regada hoy" para anotar cuántas tazas usaste.</div>`;
+      } else {
+        wLogsList.innerHTML = wLogs
+          .slice(0, 5)
+          .map((item) => {
+            const f = new Date(item.wateredAt).toLocaleString("es-CL");
+            return `<div style="padding: 4px 0; border-bottom: 1px dashed var(--border);">💧 <strong>${escapeHtml(item.amount)}</strong> · <span class="muted">${f}</span>${item.note ? `<div class="muted">${escapeHtml(item.note)}</div>` : ""}</div>`;
+          })
+          .join("");
+      }
 
       const logs = plant.logs || [];
       $("logCountBadge").textContent = `${logs.length} registro${logs.length === 1 ? "" : "s"}`;
@@ -632,7 +802,10 @@
 
       const currentBase64 = currentDataUrl.split(",")[1];
       const daysWatered = plant.lastWateredAt ? `${daysSince(plant.lastWateredAt)} días` : "sin registro reciente";
-      let prompt = `Eres un asistente botánico práctico. Analiza la foto de la planta "${plant.name}" (especie indicada: "${plant.species || "desconocida"}"). Último riego registrado: hace ${daysWatered}.\n`;
+      const lastWater = (plant.wateringLogs && plant.wateringLogs[0]) || null;
+      const waterDetailStr = lastWater ? `${daysWatered} (última cantidad: ${lastWater.amount})` : daysWatered;
+
+      let prompt = `Eres un asistente botánico práctico. Analiza la foto de la planta "${plant.name}" (especie indicada: "${plant.species || "desconocida"}"). Último riego registrado: hace ${waterDetailStr}.\n`;
 
       const parts = [];
       if (previousLog && previousLog.imageDataUrl) {
@@ -742,6 +915,28 @@
       }
     }
 
+    // Selector de tazas en modal de riego
+    document.querySelectorAll("#cupPresetGrid .cup-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll("#cupPresetGrid .cup-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedCupAmount = btn.dataset.cup;
+        if (selectedCupAmount === "custom") {
+          $("customCupWrap").classList.remove("hidden");
+          $("inputCustomCup").focus();
+        } else {
+          $("customCupWrap").classList.add("hidden");
+        }
+      };
+    });
+
+    $("btnCancelWater").onclick = () => {
+      $("modalWater").style.display = "none";
+      waterTargetPlantId = null;
+    };
+
+    $("btnConfirmWater").onclick = confirmWaterModal;
+
     // Eventos UI
     $("btnNewPlant").onclick = () => {
       $("inputPlantName").value = "";
@@ -763,6 +958,7 @@
         species: $("inputPlantSpecies").value.trim(),
         waterCycleDays: Number($("inputWaterCycle").value || 7),
         lastWateredAt: null,
+        wateringLogs: [],
         logs: []
       };
       await putPlant(plant);
