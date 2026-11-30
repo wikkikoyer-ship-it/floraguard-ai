@@ -300,3 +300,467 @@
       <label>Modelo de Gemini</label>
       <input type="text" id="inputModel" value="gemini-3.8-flash" />
       <div class="muted" style="margin-top: -6px; margin-bottom: 10px;">
+        Actualizado por defecto a <code>gemini-3.8-flash</code>.
+      </div>
+
+      <button class="btn btn-primary" style="width: 100%; margin-bottom: 14px;" id="btnSaveSettings">
+        Guardar configuración
+      </button>
+
+      <hr style="border: none; border-top: 1px solid var(--border); margin: 12px 0;" />
+
+      <strong>Respaldo de Historial (JSON)</strong>
+      <p class="muted">Exporta todas tus plantas, fotos comprimidas y diagnósticos, o impórtalos si cambias de navegador.</p>
+      <div class="row">
+        <button class="btn btn-soft" style="flex: 1;" id="btnExportJson">⬇️ Exportar JSON</button>
+        <button class="btn btn-soft" style="flex: 1;" id="btnImportJson">⬆️ Importar JSON</button>
+      </div>
+      <input type="file" id="importJsonInput" accept="application/json,.json" class="hidden" />
+
+      <div class="row" style="justify-content: flex-end; margin-top: 14px;">
+        <button class="btn btn-soft" id="btnCloseSettings">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_NAME = "FloraGuardDB_v1";
+    const STORE_PLANTS = "plants";
+    const DEFAULT_MODEL = "gemini-3.8-flash";
+
+    let db = null;
+    let currentPlantId = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function showError(msg) {
+      const box = $("errorBox");
+      if (!msg) {
+        box.style.display = "none";
+        box.textContent = "";
+        return;
+      }
+      box.style.display = "block";
+      box.textContent = msg;
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains(STORE_PLANTS)) {
+            d.createObjectStore(STORE_PLANTS, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function getAllPlants() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_PLANTS, "readonly");
+        const req = tx.objectStore(STORE_PLANTS).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function putPlant(plant) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_PLANTS, "readwrite");
+        const req = tx.objectStore(STORE_PLANTS).put(plant);
+        req.onsuccess = () => resolve(plant);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function deletePlantById(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_PLANTS, "readwrite");
+        const req = tx.objectStore(STORE_PLANTS).delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function getConfig() {
+      return {
+        apiKey: (localStorage.getItem("floraguard_api_key") || "").trim(),
+        model: (localStorage.getItem("floraguard_model") || DEFAULT_MODEL).trim() || DEFAULT_MODEL
+      };
+    }
+
+    function saveConfig(apiKey, model) {
+      localStorage.setItem("floraguard_api_key", apiKey.trim());
+      localStorage.setItem("floraguard_model", (model || DEFAULT_MODEL).trim());
+    }
+
+    function daysSince(isoDate) {
+      if (!isoDate) return null;
+      const diffMs = Date.now() - new Date(isoDate).getTime();
+      return Math.max(0, Math.floor(diffMs / 86400000));
+    }
+
+    function getWaterBadge(plant) {
+      const cycle = Number(plant.waterCycleDays || 7);
+      if (!plant.lastWateredAt) {
+        return { label: "Sin riego registrado", cls: "badge-warn", sub: "Toca Regada hoy al regar" };
+      }
+      const d = daysSince(plant.lastWateredAt);
+      if (d >= cycle) {
+        return {
+          label: `Regada hace ${d} día${d === 1 ? "" : "s"} (toca revisar)`,
+          cls: "badge-warn",
+          sub: `Ciclo estimado: cada ${cycle} días`
+        };
+      }
+      return {
+        label: `Regada hace ${d} día${d === 1 ? "" : "s"}`,
+        cls: "badge-water",
+        sub: `Ciclo estimado: cada ${cycle} días`
+      };
+    }
+
+    async function markWateredToday(plantId, e) {
+      if (e) e.stopPropagation();
+      const plants = await getAllPlants();
+      const plant = plants.find((p) => p.id === plantId);
+      if (!plant) return;
+      plant.lastWateredAt = new Date().toISOString();
+      await putPlant(plant);
+      await renderHome();
+      if (currentPlantId === plantId) {
+        await renderDetail(plantId);
+      }
+    }
+
+    async function renderHome() {
+      currentPlantId = null;
+      $("viewHome").classList.remove("hidden");
+      $("viewDetail").classList.add("hidden");
+      $("headerTitle").textContent = "FloraGuard AI";
+
+      const plants = await getAllPlants();
+      const container = $("plantsList");
+      container.innerHTML = "";
+
+      if (!plants.length) {
+        container.innerHTML = `
+          <div class="card" style="text-align: center;">
+            <p class="muted">Aún no tienes plantas registradas.</p>
+            <button class="btn btn-primary" onclick="$('modalNewPlant').style.display='flex'">Agregar mi primera planta</button>
+          </div>`;
+        return;
+      }
+
+      plants.forEach((p) => {
+        const lastLog = (p.logs && p.logs[0]) || null;
+        const w = getWaterBadge(p);
+        const card = document.createElement("div");
+        card.className = "card plant-item";
+        card.onclick = () => renderDetail(p.id);
+
+        const thumbHtml = lastLog && lastLog.imageDataUrl
+          ? `<img class="thumb" src="${lastLog.imageDataUrl}" alt="${escapeHtml(p.name)}" />`
+          : `<div class="thumb">🌿</div>`;
+
+        card.innerHTML = `
+          ${thumbHtml}
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-weight: 700; font-size: 1rem;">${escapeHtml(p.name)}</div>
+            <div class="muted">${escapeHtml(p.species || "Sin especie indicada")} · ${(p.logs || []).length} registros</div>
+            <div style="margin-top: 6px;">
+              <span class="badge ${w.cls}">${w.label}</span>
+            </div>
+          </div>
+          <button class="btn btn-blue" style="padding: 8px 10px; font-size: 0.82rem;" onclick="markWateredToday('${p.id}', event)">💧 Hoy</button>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function renderDetail(plantId) {
+      const plants = await getAllPlants();
+      const plant = plants.find((p) => p.id === plantId);
+      if (!plant) return renderHome();
+
+      currentPlantId = plant.id;
+      showError("");
+      $("viewHome").classList.add("hidden");
+      $("viewDetail").classList.remove("hidden");
+      $("headerTitle").textContent = plant.name;
+
+      $("detailName").textContent = plant.name;
+      $("detailSpecies").textContent = `${plant.species || "Planta de hogar"} · ${(plant.logs || []).length} registros`;
+
+      const w = getWaterBadge(plant);
+      $("detailWaterText").textContent = w.label;
+      $("detailWaterSub").textContent = w.sub;
+      $("btnWaterDetail").onclick = () => markWateredToday(plant.id);
+
+      const logs = plant.logs || [];
+      $("logCountBadge").textContent = `${logs.length} registro${logs.length === 1 ? "" : "s"}`;
+
+      const logsContainer = $("logsList");
+      logsContainer.innerHTML = "";
+
+      if (!logs.length) {
+        logsContainer.innerHTML = `<p class="muted">Toma o sube la primera foto para identificar la planta y registrar su estado inicial.</p>`;
+        return;
+      }
+
+      logs.forEach((log, idx) => {
+        const div = document.createElement("div");
+        div.style.borderTop = idx === 0 ? "none" : "1px solid var(--border)";
+        div.style.paddingTop = idx === 0 ? "0" : "12px";
+        div.style.marginTop = idx === 0 ? "0" : "12px";
+
+        const fechaFmt = new Date(log.createdAt).toLocaleString("es-CL");
+        div.innerHTML = `
+          <div class="muted" style="margin-bottom: 6px; font-weight: 600;">${fechaFmt}</div>
+          ${log.imageDataUrl ? `<img class="log-photo" src="${log.imageDataUrl}" alt="Registro" />` : ""}
+          <div class="diagnosis">${escapeHtml(log.diagnosis)}</div>
+        `;
+        logsContainer.appendChild(div);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function compressImage(file, maxSide = 900, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSide || height > maxSide) {
+              if (width > height) {
+                height = Math.round((height * maxSide) / width);
+                width = maxSide;
+              } else {
+                width = Math.round((width * maxSide) / height);
+                height = maxSide;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            const base64 = dataUrl.split(",")[1];
+            resolve({ dataUrl, base64, mimeType: "image/jpeg" });
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function analyzePlantPhoto(file) {
+      showError("");
+      const { apiKey, model } = getConfig();
+      if (!apiKey) {
+        showError("Falta tu API Key. Toca el ícono ⚙️ arriba a la derecha y pégala.");
+        return;
+      }
+
+      const plants = await getAllPlants();
+      const plant = plants.find((p) => p.id === currentPlantId);
+      if (!plant) return;
+
+      $("statusMsg").textContent = "Comprimiendo imagen y consultando a Gemini...";
+
+      try {
+        const compressed = await compressImage(file);
+        const logs = plant.logs || [];
+        const prevLog = logs[0] || null;
+
+        const daysWatered = plant.lastWateredAt ? `${daysSince(plant.lastWateredAt)} días` : "sin registro reciente";
+        let prompt = `Eres un asistente botánico práctico. Analiza la foto de la planta "${plant.name}" (especie indicada: "${plant.species || "desconocida"}"). Último riego registrado: hace ${daysWatered}.\n`;
+
+        const parts = [];
+        if (prevLog && prevLog.imageDataUrl) {
+          const prevBase64 = prevLog.imageDataUrl.split(",")[1];
+          const prevDays = daysSince(prevLog.createdAt);
+          prompt += `Compara con la foto anterior tomada hace ${prevDays} día(s), cuyo diagnóstico previo fue:\n"${prevLog.diagnosis}"\n\nResponde en español con secciones claras:\n1. Identificación y estado actual\n2. Evolución respecto a la foto anterior (qué mejoró, empeoró o se mantiene)\n3. Riego y cuidados concretos hoy (falta agua, exceso de agua, luz, sustrato o plagas)`;
+          parts.push({ text: prompt });
+          parts.push({ inlineData: { mimeType: "image/jpeg", data: prevBase64 } });
+          parts.push({ inlineData: { mimeType: compressed.mimeType, data: compressed.base64 } });
+        } else {
+          prompt += `Es el primer registro de esta planta.\nResponde en español con secciones claras:\n1. Identificación probable de la planta\n2. Estado visual actual\n3. Riego y cuidados concretos hoy (falta agua, exceso de agua, luz, sustrato o plagas)`;
+          parts.push({ text: prompt });
+          parts.push({ inlineData: { mimeType: compressed.mimeType, data: compressed.base64 } });
+        }
+
+        const modelName = model.startsWith("models/") ? model.slice(7) : model;
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts }]
+          })
+        });
+
+        const data = await resp.json();
+        if (!resp.ok) {
+          const apiMsg = (data && data.error && data.error.message) || `Error HTTP ${resp.status}`;
+          throw new Error(`Error de Gemini: ${apiMsg}`);
+        }
+
+        const text =
+          data?.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || "")
+            .join("\n")
+            .trim() || "No se recibió texto de diagnóstico.";
+
+        plant.logs = [
+          {
+            id: "log_" + Date.now(),
+            createdAt: new Date().toISOString(),
+            imageDataUrl: compressed.dataUrl,
+            diagnosis: text
+          },
+          ...logs
+        ];
+
+        await putPlant(plant);
+        $("statusMsg").textContent = "Diagnóstico guardado en el historial.";
+        await renderDetail(plant.id);
+      } catch (err) {
+        $("statusMsg").textContent = "";
+        showError(err.message || "Error al analizar la foto.");
+      }
+    }
+
+    // Eventos UI
+    $("btnNewPlant").onclick = () => {
+      $("inputPlantName").value = "";
+      $("inputPlantSpecies").value = "";
+      $("inputWaterCycle").value = "7";
+      $("modalNewPlant").style.display = "flex";
+    };
+
+    $("btnCancelPlant").onclick = () => {
+      $("modalNewPlant").style.display = "none";
+    };
+
+    $("btnSavePlant").onclick = async () => {
+      const name = $("inputPlantName").value.trim();
+      if (!name) return;
+      const plant = {
+        id: "plant_" + Date.now(),
+        name,
+        species: $("inputPlantSpecies").value.trim(),
+        waterCycleDays: Number($("inputWaterCycle").value || 7),
+        lastWateredAt: null,
+        logs: []
+      };
+      await putPlant(plant);
+      $("modalNewPlant").style.display = "none";
+      await renderHome();
+    };
+
+    $("btnBackHome").onclick = () => renderHome();
+
+    $("btnDeletePlant").onclick = async () => {
+      if (!currentPlantId) return;
+      if (!confirm("¿Eliminar esta planta y todo su historial?")) return;
+      await deletePlantById(currentPlantId);
+      await renderHome();
+    };
+
+    $("btnTakePhoto").onclick = () => $("cameraInput").click();
+    $("btnPickPhoto").onclick = () => $("galleryInput").click();
+
+    $("cameraInput").onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) analyzePlantPhoto(file);
+      e.target.value = "";
+    };
+
+    $("galleryInput").onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) analyzePlantPhoto(file);
+      e.target.value = "";
+    };
+
+    // Ajustes y JSON
+    $("btnSettings").onclick = () => {
+      const cfg = getConfig();
+      $("inputApiKey").value = cfg.apiKey;
+      $("inputModel").value = cfg.model;
+      $("modalSettings").style.display = "flex";
+    };
+
+    $("btnCloseSettings").onclick = () => {
+      $("modalSettings").style.display = "none";
+    };
+
+    $("btnSaveSettings").onclick = async () => {
+      saveConfig($("inputApiKey").value, $("inputModel").value);
+      $("modalSettings").style.display = "none";
+      showError("");
+      if (currentPlantId) await renderDetail(currentPlantId);
+    };
+
+    $("btnExportJson").onclick = async () => {
+      const plants = await getAllPlants();
+      const payload = {
+        app: "FloraGuard AI",
+        exportedAt: new Date().toISOString(),
+        plants
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `floraguard-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    $("btnImportJson").onclick = () => $("importJsonInput").click();
+
+    $("importJsonInput").onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : parsed.plants;
+        if (!Array.isArray(list)) throw new Error("Formato de JSON no válido.");
+        for (const p of list) {
+          if (p && p.id && p.name) {
+            await putPlant(p);
+          }
+        }
+        $("modalSettings").style.display = "none";
+        alert("Respaldo importado correctamente.");
+        await renderHome();
+      } catch (err) {
+        alert("Error al importar JSON: " + err.message);
+      }
+      e.target.value = "";
+    };
+
+    openDB().then(renderHome).catch((err) => showError("Error iniciando base local: " + err.message));
+  </script>
+</body>
+</html>
