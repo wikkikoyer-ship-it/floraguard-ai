@@ -62,11 +62,6 @@
       cursor: pointer;
     }
 
-    .icon-btn.dark {
-      background: #eef3ee;
-      color: var(--ink);
-    }
-
     main {
       max-width: 720px;
       margin: 0 auto;
@@ -300,7 +295,7 @@
       <label>Modelo de Gemini</label>
       <input type="text" id="inputModel" value="gemini-3.8-flash" />
       <div class="muted" style="margin-top: -6px; margin-bottom: 10px;">
-        Actualizado por defecto a <code>gemini-3.8-flash</code>.
+        Por defecto: <code>gemini-3.8-flash</code>.
       </div>
 
       <button class="btn btn-primary" style="width: 100%; margin-bottom: 14px;" id="btnSaveSettings">
@@ -327,11 +322,13 @@
     const DB_NAME = "FloraGuardDB_v1";
     const STORE_PLANTS = "plants";
     const DEFAULT_MODEL = "gemini-3.8-flash";
+    const MAX_RETRIES = 2; // 1 intento inicial + 2 reintentos automáticos = 3 intentos
 
     let db = null;
     let currentPlantId = null;
 
     const $ = (id) => document.getElementById(id);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     function showError(msg) {
       const box = $("errorBox");
@@ -571,6 +568,48 @@
       });
     }
 
+    function isTransientError(status, apiMsg) {
+      if (status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
+        return true;
+      }
+      const m = (apiMsg || "").toLowerCase();
+      return (
+        m.includes("high demand") ||
+        m.includes("overloaded") ||
+        m.includes("unavailable") ||
+        m.includes("try again later") ||
+        m.includes("temporarily")
+      );
+    }
+
+    async function callGeminiWithRetry(endpoint, bodyObj) {
+      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        if (attempt > 0) {
+          const waitSec = attempt * 2; // 2s, luego 4s
+          $("statusMsg").textContent = `Alta demanda en Gemini. Reintentando en ${waitSec}s (intento ${attempt + 1}/${MAX_RETRIES + 1})...`;
+          await sleep(waitSec * 1000);
+          $("statusMsg").textContent = `Consultando a Gemini (intento ${attempt + 1}/${MAX_RETRIES + 1})...`;
+        }
+
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyObj)
+        });
+
+        const data = await resp.json();
+        if (resp.ok) {
+          return data;
+        }
+
+        const apiMsg = (data && data.error && data.error.message) || `Error HTTP ${resp.status}`;
+        if (attempt < MAX_RETRIES && isTransientError(resp.status, apiMsg)) {
+          continue;
+        }
+        throw new Error(`Error de Gemini: ${apiMsg}`);
+      }
+    }
+
     async function analyzePlantPhoto(file) {
       showError("");
       const { apiKey, model } = getConfig();
@@ -610,19 +649,7 @@
         const modelName = model.startsWith("models/") ? model.slice(7) : model;
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-        const resp = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts }]
-          })
-        });
-
-        const data = await resp.json();
-        if (!resp.ok) {
-          const apiMsg = (data && data.error && data.error.message) || `Error HTTP ${resp.status}`;
-          throw new Error(`Error de Gemini: ${apiMsg}`);
-        }
+        const data = await callGeminiWithRetry(endpoint, { contents: [{ parts }] });
 
         const text =
           data?.candidates?.[0]?.content?.parts
