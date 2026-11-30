@@ -1,1206 +1,302 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>FloraGuard AI - Tu Doctor de Plantas</title>
-    
-    <!-- PWA & Mobile App Meta Tags -->
-    <meta name="theme-color" content="#059669">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="FloraGuard">
-    <meta name="mobile-web-app-capable" content="yes">
-    
-    <!-- Dynamic Manifest Link (Injected via JS for single-file PWA support) -->
-    <link id="manifest-link" rel="manifest" href="">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23059669'/%3E%3Cpath d='M50 22C35 22 25 36 25 52c0 14 11 25 25 26V52l14-12-2-2-12 10V36l10-8-2-2-8 6V22z' fill='%23ffffff'/%3E%3C/svg%3E">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1b5e20" />
+  <title>FloraGuard AI</title>
+  <style>
+    :root {
+      --bg: #f4f7f2;
+      --card: #ffffff;
+      --ink: #1a241b;
+      --muted: #5c6b5e;
+      --primary: #1b5e20;
+      --primary-light: #e8f5e9;
+      --accent: #0277bd;
+      --warn: #e65100;
+      --danger: #c62828;
+      --border: #dce5dc;
+      --radius: 14px;
+    }
 
-    <!-- Tailwind CSS & Google Fonts (Inter) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        botanical: {
-                            50: '#f4f9f6',
-                            100: '#e3f1e8',
-                            200: '#c7e3d2',
-                            500: '#10b981',
-                            600: '#059669',
-                            700: '#047857',
-                            800: '#065f46',
-                            900: '#064e3b',
-                        },
-                        cream: '#faf9f5'
-                    }
-                }
-            }
-        }
-    </script>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+      padding-bottom: 40px;
+    }
 
-    <style>
-        body {
-            background-color: #faf9f5;
-            -webkit-tap-highlight-color: transparent;
-            overscroll-behavior-y: contain;
-        }
-        /* Custom subtle scrollbars */
-        ::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        /* Timeline connector line */
-        .timeline-line::before {
-            content: '';
-            position: absolute;
-            top: 24px;
-            bottom: -24px;
-            left: 15px;
-            width: 2px;
-            background-color: #d1fae5;
-            z-index: 0;
-        }
-        .timeline-item:last-child .timeline-line::before {
-            display: none;
-        }
-    </style>
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .icon-btn {
+      background: rgba(255,255,255,0.15);
+      border: none;
+      color: #fff;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .icon-btn.dark {
+      background: #eef3ee;
+      color: var(--ink);
+    }
+
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-blue { background: var(--accent); color: #fff; }
+    .btn-soft { background: #edf2ed; color: var(--ink); }
+    .btn-danger { background: #ffebee; color: var(--danger); }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #c7d4c8;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--ink);
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+
+    label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+
+    .plant-item {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .thumb {
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: var(--primary-light);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .badge-ok { background: #e8f5e9; color: var(--primary); }
+    .badge-water { background: #e1f5fe; color: var(--accent); }
+    .badge-warn { background: #fff3e0; color: var(--warn); }
+
+    .log-photo {
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+
+    .diagnosis {
+      white-space: pre-wrap;
+      font-size: 0.92rem;
+    }
+
+    .error-banner {
+      background: #c62828;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 14px;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: var(--radius);
+      padding: 16px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .hidden { display: none !important; }
+  </style>
 </head>
-<body class="text-slate-800 antialiased min-h-screen flex flex-col max-w-lg mx-auto shadow-xl bg-cream relative">
-
-    <!-- ==================== HEADER ==================== -->
-    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-emerald-100 px-4 py-3.5 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-            <button id="btn-back" onclick="navigateTo('home')" class="hidden p-2 -ml-2 rounded-full text-slate-600 hover:bg-emerald-50 active:bg-emerald-100 transition">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-                </svg>
-            </button>
-            <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-sm">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V6m0 0c-3.5 0-6 2.5-6 6 0 2.5 2 4.5 6 4.5m0-10.5c3.5 0 6 2.5 6 6 0 2.5-2 4.5-6 4.5"/>
-                </svg>
-            </div>
-            <div>
-                <h1 id="header-title" class="font-bold text-lg text-slate-900 leading-tight">Mis Plantas</h1>
-                <p id="header-subtitle" class="text-xs text-emerald-700 font-medium">FloraGuard AI</p>
-            </div>
-        </div>
-
-        <button onclick="openSettingsModal()" class="p-2.5 rounded-full text-slate-600 hover:bg-emerald-50 active:bg-emerald-100 transition relative" aria-label="Configuración">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-            </svg>
-            <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-white absolute top-2 right-2"></span>
-        </button>
-    </header>
-
-    <!-- ==================== API KEY WARNING BANNER ==================== -->
-    <div id="api-banner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-3 flex items-center justify-between gap-3">
-        <div class="flex items-start gap-2.5">
-            <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-            </svg>
-            <p class="text-xs text-amber-900 leading-relaxed">
-                <strong>Falta tu API Key de Gemini.</strong> Configúrala para analizar tus plantas con IA.
-            </p>
-        </div>
-        <button onclick="openSettingsModal()" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-sm transition">
-            Configurar
-        </button>
+<body>
+  <header>
+    <div class="brand" id="headerTitle">FloraGuard AI</div>
+    <div class="row">
+      <button class="icon-btn" id="btnSettings" title="Ajustes">⚙️</button>
     </div>
+  </header>
 
-    <!-- ==================== MAIN CONTENT AREA ==================== -->
-    <main class="flex-1 p-4 pb-28">
-        
-        <!-- VIEW 1: HOME (PLANT LIST) -->
-        <section id="view-home" class="space-y-4">
-            <!-- Empty State -->
-            <div id="empty-plants-state" class="hidden text-center py-12 px-4 bg-white rounded-3xl border border-emerald-100 shadow-sm mt-4">
-                <div class="w-20 h-20 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-                    </svg>
-                </div>
-                <h2 class="text-lg font-bold text-slate-900 mb-1">Aún no tienes plantas registradas</h2>
-                <p class="text-sm text-slate-500 mb-6 max-w-xs mx-auto">Crea una ficha para tu primera planta, sácale una foto y deja que la IA lleve su historial de salud.</p>
-                <button onclick="openNewPlantModal()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold px-6 py-3.5 rounded-2xl shadow-md shadow-emerald-200 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    Agregar mi primera planta
-                </button>
-            </div>
+  <main>
+    <div id="errorBox" class="error-banner"></div>
 
-            <!-- Plants Grid -->
-            <div id="plants-grid" class="grid grid-cols-1 gap-3.5"></div>
-        </section>
-
-        <!-- VIEW 2: PLANT DETAIL & TIMELINE -->
-        <section id="view-detail" class="hidden space-y-5">
-            <!-- Plant Summary Card -->
-            <div class="bg-white rounded-3xl p-4 shadow-sm border border-emerald-100 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3.5 min-w-0">
-                    <img id="detail-avatar" src="" alt="Planta" class="w-16 h-16 rounded-2xl object-cover bg-emerald-50 border border-emerald-100 shrink-0">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <h2 id="detail-name" class="font-bold text-lg text-slate-900 truncate">Nombre</h2>
-                            <span id="detail-status-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">Sin revisar</span>
-                        </div>
-                        <p id="detail-species" class="text-xs font-medium text-emerald-700 italic truncate mt-0.5">Especie por identificar</p>
-                        <p id="detail-location" class="text-xs text-slate-500 truncate mt-0.5">Ubicación</p>
-                    </div>
-                </div>
-                <button onclick="askDeletePlant()" class="p-2.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition shrink-0" title="Eliminar planta">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                    </svg>
-                </button>
-            </div>
-
-            <!-- Watering Status & Quick Action Bar -->
-            <div id="detail-watering-box" class="bg-white rounded-3xl p-4 shadow-xs border border-sky-100 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-sky-800">💧 Control de Riego</p>
-                    <p id="detail-watering-text" class="text-sm font-bold text-slate-900 mt-0.5">Sin registro de riego</p>
-                    <p id="detail-watering-sub" class="text-xs text-slate-500 mt-0.5">Marca cuando la riegues para llevar el conteo.</p>
-                </div>
-                <button onclick="waterCurrentPlant()" class="shrink-0 bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-semibold text-xs px-4 py-3 rounded-2xl shadow-sm transition flex items-center gap-1.5">
-                    <span>💧</span>
-                    <span>Regada hoy</span>
-                </button>
-            </div>
-
-            <!-- Action Buttons: Camera & Gallery -->
-            <div class="grid grid-cols-5 gap-2.5">
-                <!-- Primary Camera Capture Button -->
-                <label for="camera-input" class="col-span-3 cursor-pointer bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl p-3.5 shadow-md shadow-emerald-200 flex items-center justify-center gap-2.5 font-semibold text-sm transition select-none">
-                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
-                    </svg>
-                    <span>Tomar Foto</span>
-                </label>
-                <input id="camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)">
-
-                <!-- Secondary Gallery Button -->
-                <label for="gallery-input" class="col-span-2 cursor-pointer bg-white hover:bg-emerald-50 active:scale-[0.98] text-emerald-800 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-center gap-2 font-semibold text-sm transition select-none">
-                    <svg class="w-5 h-5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                    </svg>
-                    <span>Galería</span>
-                </label>
-                <input id="gallery-input" type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
-            </div>
-
-            <!-- Timeline Section -->
-            <div class="pt-1">
-                <div class="flex items-center justify-between mb-3 px-1">
-                    <h3 class="font-bold text-slate-800 text-base">Historial y Evolución</h3>
-                    <span id="entries-count" class="text-xs font-medium text-slate-500 bg-slate-200/70 px-2.5 py-0.5 rounded-full">0 registros</span>
-                </div>
-
-                <!-- Empty Timeline State -->
-                <div id="empty-timeline-state" class="bg-white rounded-3xl p-8 text-center border border-dashed border-emerald-200">
-                    <p class="text-sm font-medium text-slate-700 mb-1">Aún no hay fotos de seguimiento</p>
-                    <p class="text-xs text-slate-500">Toca <strong>"Tomar Foto"</strong> arriba para que la IA identifique la planta y evalúe si necesita agua o luz.</p>
-                </div>
-
-                <!-- Vertical Timeline Container -->
-                <div id="timeline-container" class="space-y-6"></div>
-            </div>
-        </section>
-    </main>
-
-    <!-- ==================== FLOATING ADD BUTTON (HOME VIEW) ==================== -->
-    <div id="fab-container" class="fixed bottom-6 right-0 left-0 max-w-lg mx-auto px-4 pointer-events-none flex justify-end z-20">
-        <button onclick="openNewPlantModal()" class="pointer-events-auto bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-2xl px-5 py-4 shadow-lg shadow-emerald-600/30 flex items-center gap-2.5 font-semibold transition">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-            </svg>
-            <span>Nueva Planta</span>
-        </button>
-    </div>
-
-    <!-- ==================== MODAL: NEW PLANT ==================== -->
-    <div id="modal-new-plant" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl space-y-4 animate-slide-up">
-            <div class="flex items-center justify-between">
-                <h3 class="text-lg font-bold text-slate-900">Registrar Nueva Planta</h3>
-                <button onclick="closeModal('modal-new-plant')" class="p-2 text-slate-400 hover:text-slate-600 rounded-full">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-            
-            <form onsubmit="createPlant(event)" class="space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Nombre o Apodo *</label>
-                    <input id="input-plant-name" type="text" required placeholder="Ej. Monstera del salón, Rosal patio..." class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm transition">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Ubicación y Notas</label>
-                    <input id="input-plant-location" type="text" placeholder="Ej. Junto a la ventana sur, sol de mañana" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm transition">
-                </div>
-                <div class="pt-2 flex gap-2.5">
-                    <button type="button" onclick="closeModal('modal-new-plant')" class="flex-1 py-3 rounded-xl border border-slate-200 text-slate-600 font-semibold text-sm hover:bg-slate-50 transition">Cancelar</button>
-                    <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition">Crear Ficha</button>
-                </div>
-            </form>
+    <!-- VISTA PRINCIPAL: LISTA DE PLANTAS -->
+    <section id="viewHome">
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <div>
+            <strong>Mis plantas</strong>
+            <div class="muted">Seguimiento visual, riego e historial</div>
+          </div>
+          <button class="btn btn-primary" id="btnNewPlant">+ Nueva planta</button>
         </div>
-    </div>
+      </div>
 
-    <!-- ==================== MODAL: SETTINGS & BACKUP ==================== -->
-    <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between">
-                <h3 class="text-lg font-bold text-slate-900">Configuración y Respaldo</h3>
-                <button onclick="closeModal('modal-settings')" class="p-2 text-slate-400 hover:text-slate-600 rounded-full">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
+      <div id="plantsList"></div>
+    </section>
 
-            <!-- API Key Section -->
-            <div class="space-y-2.5 bg-emerald-50/70 p-4 rounded-2xl border border-emerald-100">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-bold text-emerald-900 uppercase tracking-wider">Google Gemini API Key</label>
-                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-emerald-700 underline hover:text-emerald-900">
-                        Obtener clave gratis &rarr;
-                    </a>
-                </div>
-                <p class="text-xs text-slate-600 leading-relaxed">
-                    Tu clave se guarda únicamente en la memoria local de tu celular para conectar directamente con la IA.
-                </p>
-                <div class="flex gap-2">
-                    <input id="input-api-key" type="password" placeholder="AIzaSy..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-white text-sm focus:border-emerald-500 outline-none">
-                    <button onclick="saveApiKey()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition shrink-0">
-                        Guardar
-                    </button>
-                </div>
-            </div>
-
-            <!-- Data Backup Section -->
-            <div class="space-y-2.5 pt-1">
-                <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Respaldo de Historial</h4>
-                <p class="text-xs text-slate-500">Exporta tus plantas y fotos en un archivo JSON para guardar una copia de seguridad o pasarlas a otro dispositivo.</p>
-                <div class="grid grid-cols-2 gap-2.5 pt-1">
-                    <button onclick="exportDataJSON()" class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition">
-                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                        Exportar JSON
-                    </button>
-                    <label for="import-json-input" class="cursor-pointer flex items-center justify-center gap-2 py-3 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition">
-                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                        Importar JSON
-                    </label>
-                    <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" onchange="importDataJSON(event)">
-                </div>
-            </div>
-
-            <!-- PWA Install Tip -->
-            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 text-xs text-slate-600 space-y-1">
-                <p class="font-semibold text-slate-800">💡 Instalar como App en Android:</p>
-                <p>Toca el menú de Chrome (<strong>⋮</strong>) arriba a la derecha y selecciona <strong>"Agregar a la pantalla principal"</strong> o <strong>"Instalar aplicación"</strong>.</p>
-            </div>
+    <!-- VISTA DETALLE DE PLANTA -->
+    <section id="viewDetail" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+          <button class="btn btn-soft" id="btnBackHome">← Volver</button>
+          <button class="btn btn-danger" id="btnDeletePlant">Eliminar</button>
         </div>
-    </div>
+        <h2 id="detailName" style="margin: 4px 0;"></h2>
+        <div id="detailSpecies" class="muted"></div>
+      </div>
 
-    <!-- ==================== LOADING OVERLAY (AI ANALYSIS) ==================== -->
-    <div id="loading-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-        <div class="bg-white rounded-3xl p-7 max-w-xs w-full shadow-2xl space-y-4">
-            <div class="relative w-16 h-16 mx-auto">
-                <div class="absolute inset-0 rounded-full border-4 border-emerald-100"></div>
-                <div class="absolute inset-0 rounded-full border-4 border-emerald-600 border-t-transparent animate-spin"></div>
-                <div class="absolute inset-0 flex items-center justify-center text-emerald-600">
-                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V6m0 0c-3.5 0-6 2.5-6 6 0 2.5 2 4.5 6 4.5m0-10.5c3.5 0 6 2.5 6 6 0 2.5-2 4.5-6 4.5"/>
-                    </svg>
-                </div>
-            </div>
-            <div>
-                <h3 id="loading-title" class="font-bold text-slate-900 text-base">Analizando tu planta...</h3>
-                <p id="loading-subtitle" class="text-xs text-slate-500 mt-1 leading-relaxed">Evaluando hojas, color, hidratación y comparando con su historial.</p>
-            </div>
+      <!-- CONTROL VISUAL DE RIEGO -->
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <div>
+            <div class="muted" style="font-weight: 700;">CONTROL DE RIEGO</div>
+            <div id="detailWaterText" style="font-weight: 700; font-size: 1rem;"></div>
+            <div id="detailWaterSub" class="muted"></div>
+          </div>
+          <button class="btn btn-blue" id="btnWaterDetail">💧 Regada hoy</button>
         </div>
-    </div>
+      </div>
 
-    <!-- ==================== CUSTOM CONFIRMATION DIALOG ==================== -->
-    <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl space-y-4">
-            <h3 id="confirm-title" class="font-bold text-slate-900 text-base">¿Estás seguro?</h3>
-            <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed">Esta acción no se puede deshacer.</p>
-            <div class="flex gap-2.5 pt-1">
-                <button onclick="closeModal('modal-confirm')" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold text-xs hover:bg-slate-50">Cancelar</button>
-                <button id="confirm-yes-btn" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs">Eliminar</button>
-            </div>
+      <!-- CAPTURA PARA DIAGNÓSTICO -->
+      <div class="card">
+        <div class="row">
+          <button class="btn btn-primary" style="flex: 1;" id="btnTakePhoto">📷 Tomar Foto</button>
+          <button class="btn btn-soft" style="flex: 1;" id="btnPickPhoto">🖼️ Galería</button>
         </div>
-    </div>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+        <input type="file" id="galleryInput" accept="image/*" class="hidden" />
+        <div id="statusMsg" class="muted" style="margin-top: 8px;"></div>
+      </div>
 
-    <!-- ==================== TOAST NOTIFICATION ==================== -->
-    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-2 max-w-[90vw]">
-        <div id="toast-inner" class="bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2">
-            <span id="toast-msg">Mensaje</span>
+      <!-- HISTORIAL Y EVOLUCIÓN -->
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <strong>Historial y Evolución</strong>
+          <span id="logCountBadge" class="badge badge-ok">0 registros</span>
         </div>
+        <div id="logsList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL NUEVA PLANTA -->
+  <div class="modal-backdrop" id="modalNewPlant">
+    <div class="modal">
+      <h3 style="margin-top: 0;">Nueva planta</h3>
+      <label>Nombre o apodo</label>
+      <input type="text" id="inputPlantName" placeholder="Ej: Jade grande" />
+      <label>Especie o tipo (opcional)</label>
+      <input type="text" id="inputPlantSpecies" placeholder="Ej: Crassula ovata / Suculenta" />
+      <label>Frecuencia estimada de riego (días)</label>
+      <input type="number" id="inputWaterCycle" value="7" min="1" max="60" />
+      <div class="row" style="justify-content: flex-end;">
+        <button class="btn btn-soft" id="btnCancelPlant">Cancelar</button>
+        <button class="btn btn-primary" id="btnSavePlant">Guardar</button>
+      </div>
     </div>
-
-    <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
-    <script>
-        /**
-         * 1. DYNAMIC PWA MANIFEST SETUP
-         * Generates a valid Web App Manifest blob so Android Chrome offers "Install App"
-         */
-        (function setupManifest() {
-            const manifest = {
-                name: "FloraGuard AI - Doctor de Plantas",
-                short_name: "FloraGuard",
-                description: "Seguimiento inteligente de la salud de tus plantas con IA",
-                start_url: window.location.href,
-                display: "standalone",
-                background_color: "#faf9f5",
-                theme_color: "#059669",
-                icons: [
-                    {
-                        src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%23059669'/%3E%3Cpath d='M96 42C67 42 48 69 48 100c0 27 21 48 48 50v-50l27-23-4-4-23 19V69l19-15-4-4-15 11V42z' fill='%23ffffff'/%3E%3C/svg%3E",
-                        sizes: "192x192",
-                        type: "image/svg+xml"
-                    }
-                ]
-            };
-            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-            document.getElementById('manifest-link').setAttribute('href', URL.createObjectURL(blob));
-        })();
-
-        /**
-         * 2. INDEXEDDB STORAGE ENGINE
-         * Uses IndexedDB instead of raw localStorage for plant records & compressed images
-         * so the user can store dozens of high-clarity plant snapshots without hitting the 5MB limit.
-         */
-        const DB_NAME = 'FloraGuardDB';
-        const DB_VERSION = 1;
-        const STORE_PLANTS = 'plants';
-        let dbInstance = null;
-
-        function initDB() {
-            return new Promise((resolve, reject) => {
-                if (dbInstance) return resolve(dbInstance);
-                const request = indexedDB.open(DB_NAME, DB_VERSION);
-                request.onupgradeneeded = (e) => {
-                    const db = e.target.result;
-                    if (!db.objectStoreNames.contains(STORE_PLANTS)) {
-                        db.createObjectStore(STORE_PLANTS, { keyPath: 'id' });
-                    }
-                };
-                request.onsuccess = (e) => {
-                    dbInstance = e.target.result;
-                    resolve(dbInstance);
-                };
-                request.onerror = (e) => reject(e.target.error);
-            });
-        }
-
-        async function getAllPlants() {
-            const db = await initDB();
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_PLANTS, 'readonly');
-                const store = tx.objectStore(STORE_PLANTS);
-                const req = store.getAll();
-                req.onsuccess = () => {
-                    // Sort by most recently updated
-                    const list = req.result || [];
-                    list.sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
-                    resolve(list);
-                };
-                req.onerror = () => reject(req.error);
-            });
-        }
-
-        async function savePlantRecord(plant) {
-            const db = await initDB();
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_PLANTS, 'readwrite');
-                const store = tx.objectStore(STORE_PLANTS);
-                const req = store.put(plant);
-                req.onsuccess = () => resolve();
-                req.onerror = () => reject(req.error);
-            });
-        }
-
-        async function deletePlantRecord(id) {
-            const db = await initDB();
-            return new Promise((resolve, reject) => {
-                const tx = db.transaction(STORE_PLANTS, 'readwrite');
-                const store = tx.objectStore(STORE_PLANTS);
-                const req = store.delete(id);
-                req.onsuccess = () => resolve();
-                req.onerror = () => reject(req.error);
-            });
-        }
-
-        /**
-         * 3. APP STATE & INITIALIZATION
-         */
-        let currentPlantId = null;
-        const API_KEY_STORAGE = 'floraguard_gemini_api_key';
-
-        window.addEventListener('DOMContentLoaded', async () => {
-            checkApiKeyStatus();
-            await renderHome();
-        });
-
-        function getApiKey() {
-            return localStorage.getItem(API_KEY_STORAGE) || '';
-        }
-
-        function checkApiKeyStatus() {
-            const key = getApiKey();
-            const banner = document.getElementById('api-banner');
-            const dot = document.getElementById('api-status-dot');
-            if (!key.trim()) {
-                banner.classList.remove('hidden');
-                dot.classList.remove('bg-emerald-500');
-                dot.classList.add('bg-amber-500');
-            } else {
-                banner.classList.add('hidden');
-                dot.classList.remove('bg-amber-500');
-                dot.classList.add('bg-emerald-500');
-            }
-        }
-
-        function saveApiKey() {
-            const input = document.getElementById('input-api-key');
-            const val = input.value.trim();
-            if (!val) {
-                showToast('Por favor pega una API Key válida.', 'error');
-                return;
-            }
-            localStorage.setItem(API_KEY_STORAGE, val);
-            checkApiKeyStatus();
-            closeModal('modal-settings');
-            showToast('¡API Key guardada correctamente!', 'success');
-        }
-
-        /**
-         * 4. NAVIGATION & UI HELPERS
-         */
-        async function navigateTo(view, plantId = null) {
-            const viewHome = document.getElementById('view-home');
-            const viewDetail = document.getElementById('view-detail');
-            const btnBack = document.getElementById('btn-back');
-            const fab = document.getElementById('fab-container');
-            const title = document.getElementById('header-title');
-            const subtitle = document.getElementById('header-subtitle');
-
-            if (view === 'home') {
-                currentPlantId = null;
-                viewDetail.classList.add('hidden');
-                viewHome.classList.remove('hidden');
-                btnBack.classList.add('hidden');
-                fab.classList.remove('hidden');
-                title.textContent = 'Mis Plantas';
-                subtitle.textContent = 'FloraGuard AI';
-                await renderHome();
-            } else if (view === 'detail' && plantId) {
-                currentPlantId = plantId;
-                viewHome.classList.add('hidden');
-                viewDetail.classList.remove('hidden');
-                btnBack.classList.remove('hidden');
-                fab.classList.add('hidden');
-                await renderPlantDetail(plantId);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-        }
-
-        function openModal(id) {
-            document.getElementById(id).classList.remove('hidden');
-        }
-
-        function closeModal(id) {
-            document.getElementById(id).classList.add('hidden');
-        }
-
-        function openNewPlantModal() {
-            document.getElementById('input-plant-name').value = '';
-            document.getElementById('input-plant-location').value = '';
-            openModal('modal-new-plant');
-            setTimeout(() => document.getElementById('input-plant-name').focus(), 100);
-        }
-
-        function openSettingsModal() {
-            document.getElementById('input-api-key').value = getApiKey();
-            openModal('modal-settings');
-        }
-
-        let toastTimeout = null;
-        function showToast(msg, type = 'info') {
-            const toast = document.getElementById('toast');
-            const inner = document.getElementById('toast-inner');
-            const text = document.getElementById('toast-msg');
-            
-            text.textContent = msg;
-            inner.className = 'text-white text-xs font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2 ' + 
-                (type === 'error' ? 'bg-red-600' : type === 'success' ? 'bg-emerald-700' : 'bg-slate-900');
-
-            toast.classList.remove('opacity-0', 'translate-y-2');
-            clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
-            }, 3400);
-        }
-
-        function getHealthBadgeStyles(status) {
-            const s = (status || '').toLowerCase();
-            if (s.includes('buen') || s.includes('excelente') || s.includes('sana')) {
-                return { bg: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: status || 'Bueno' };
-            }
-            if (s.includes('atenci') || s.includes('regular') || s.includes('precauci')) {
-                return { bg: 'bg-amber-100 text-amber-800 border-amber-200', label: status || 'Atención' };
-            }
-            if (s.includes('crític') || s.includes('critic') || s.includes('mal') || s.includes('grave')) {
-                return { bg: 'bg-red-100 text-red-800 border-red-200', label: status || 'Crítico' };
-            }
-            return { bg: 'bg-slate-100 text-slate-600 border-slate-200', label: status || 'Sin evaluar' };
-        }
-
-        function getPlaceholderPlantSVG() {
-            return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23e3f1e8'/%3E%3Cpath d='M50 75V42m0 0c-12 0-20 8-20 18 0 8 7 15 20 15m0-33c12 0 20 8 20 18 0 8-7 15-20 15' stroke='%23059669' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E";
-        }
-
-        /**
-         * 5. PLANT CRUD OPERATIONS
-         */
-        async function createPlant(e) {
-            e.preventDefault();
-            const name = document.getElementById('input-plant-name').value.trim();
-            const location = document.getElementById('input-plant-location').value.trim();
-            if (!name) return;
-
-            const newPlant = {
-                id: 'plant_' + Date.now(),
-                name,
-                location: location || 'En casa',
-                species: '',
-                lastWateredAt: null,
-                createdAt: Date.now(),
-                updatedAt: Date.now(),
-                entries: []
-            };
-
-            await savePlantRecord(newPlant);
-            closeModal('modal-new-plant');
-            showToast(`"${name}" agregada`, 'success');
-            await navigateTo('detail', newPlant.id);
-        }
-
-        function getWateringInfo(lastWateredAt) {
-            if (!lastWateredAt) {
-                return {
-                    shortLabel: '💧 Sin riego registrado',
-                    detailTitle: 'Sin registro de riego aún',
-                    detailSub: 'Toca "Regada hoy" cuando le des agua.',
-                    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-                    boxClass: 'border-slate-200 bg-white',
-                    alert: false
-                };
-            }
-            const diffMs = Date.now() - lastWateredAt;
-            const days = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
-            const dateFormatted = new Date(lastWateredAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-
-            if (days === 0) {
-                return {
-                    shortLabel: '💧 Regada hoy',
-                    detailTitle: 'Regada hoy',
-                    detailSub: `Último riego registrado hoy (${dateFormatted}).`,
-                    badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
-                    boxClass: 'border-sky-200 bg-sky-50/50',
-                    alert: false
-                };
-            }
-            if (days <= 3) {
-                return {
-                    shortLabel: `💧 Hace ${days} ${days === 1 ? 'día' : 'días'}`,
-                    detailTitle: `Último riego: hace ${days} ${days === 1 ? 'día' : 'días'}`,
-                    detailSub: `Registrado el ${dateFormatted}.`,
-                    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
-                    boxClass: 'border-sky-100 bg-white',
-                    alert: false
-                };
-            }
-            if (days <= 6) {
-                return {
-                    shortLabel: `⚠️ ${days} días sin riego`,
-                    detailTitle: `Hace ${days} días desde el último riego`,
-                    detailSub: `Último riego: ${dateFormatted}. Revisa el sustrato.`,
-                    badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
-                    boxClass: 'border-amber-200 bg-amber-50/50',
-                    alert: true
-                };
-            }
-            return {
-                shortLabel: `🚨 ${days} días sin riego`,
-                detailTitle: `¡Alerta! ${days} días sin riego`,
-                detailSub: `Último riego: ${dateFormatted}. Podría necesitar agua pronto.`,
-                badgeClass: 'bg-red-100 text-red-800 border-red-200',
-                boxClass: 'border-red-200 bg-red-50/50',
-                alert: true
-            };
-        }
-
-        async function markPlantWatered(plantId, event = null) {
-            if (event) event.stopPropagation();
-            const plants = await getAllPlants();
-            const plant = plants.find(p => p.id === plantId);
-            if (!plant) return;
-
-            plant.lastWateredAt = Date.now();
-            plant.updatedAt = Date.now();
-            await savePlantRecord(plant);
-
-            showToast(`"${plant.name}" marcada como regada hoy`, 'success');
-            if (currentPlantId === plantId) {
-                await renderPlantDetail(plantId);
-            } else {
-                await renderHome();
-            }
-        }
-
-        async function waterCurrentPlant() {
-            if (!currentPlantId) return;
-            await markPlantWatered(currentPlantId);
-        }
-
-        function askDeletePlant() {
-            document.getElementById('confirm-title').textContent = '¿Eliminar esta planta?';
-            document.getElementById('confirm-message').textContent = 'Se borrará su ficha y todo su historial de fotos y diagnósticos de este dispositivo.';
-            const yesBtn = document.getElementById('confirm-yes-btn');
-            yesBtn.onclick = async () => {
-                if (currentPlantId) {
-                    await deletePlantRecord(currentPlantId);
-                    closeModal('modal-confirm');
-                    showToast('Planta eliminada');
-                    await navigateTo('home');
-                }
-            };
-            openModal('modal-confirm');
-        }
-
-        /**
-         * 6. RENDERING VIEWS
-         */
-        async function renderHome() {
-            const plants = await getAllPlants();
-            const grid = document.getElementById('plants-grid');
-            const emptyState = document.getElementById('empty-plants-state');
-
-            if (plants.length === 0) {
-                emptyState.classList.remove('hidden');
-                grid.innerHTML = '';
-                return;
-            }
-
-            emptyState.classList.add('hidden');
-            grid.innerHTML = plants.map(plant => {
-                const latestEntry = plant.entries && plant.entries.length > 0 
-                    ? plant.entries[plant.entries.length - 1] 
-                    : null;
-                
-                const thumb = latestEntry ? latestEntry.image : getPlaceholderPlantSVG();
-                const badge = getHealthBadgeStyles(latestEntry ? latestEntry.healthStatus : 'Sin fotos');
-                const waterInfo = getWateringInfo(plant.lastWateredAt);
-                const lastDate = latestEntry 
-                    ? formatRelativeDate(latestEntry.timestamp) 
-                    : 'Sin fotos aún';
-                const speciesText = plant.species || (latestEntry?.species) || 'Especie por identificar';
-
-                return `
-                <div onclick="navigateTo('detail', '${plant.id}')" class="cursor-pointer bg-white rounded-3xl p-3.5 shadow-xs border ${waterInfo.alert ? 'border-amber-200' : 'border-emerald-100/80'} hover:border-emerald-300 active:scale-[0.99] transition flex items-center gap-3.5">
-                    <img src="${thumb}" alt="${escapeHtml(plant.name)}" class="w-20 h-20 rounded-2xl object-cover bg-emerald-50 shrink-0 border border-emerald-100">
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-start justify-between gap-2">
-                            <h3 class="font-bold text-slate-900 text-base truncate">${escapeHtml(plant.name)}</h3>
-                            <span class="shrink-0 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${badge.bg}">
-                                ${escapeHtml(badge.label)}
-                            </span>
-                        </div>
-                        <p class="text-xs text-emerald-700 font-medium italic truncate mt-0.5">${escapeHtml(speciesText)}</p>
-                        <div class="flex items-center justify-between gap-2 mt-2">
-                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${waterInfo.badgeClass}">
-                                ${escapeHtml(waterInfo.shortLabel)}
-                            </span>
-                            <button onclick="markPlantWatered('${plant.id}', event)" class="shrink-0 bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-700 border border-sky-200 text-[11px] font-bold px-2.5 py-1 rounded-xl transition">
-                                + Regar
-                            </button>
-                        </div>
-                        <div class="flex items-center justify-between mt-1.5 text-[11px] text-slate-400">
-                            <span class="truncate">📍 ${escapeHtml(plant.location)}</span>
-                            <span class="shrink-0">${lastDate}</span>
-                        </div>
-                    </div>
-                </div>
-                `;
-            }).join('');
-        }
-
-        async function renderPlantDetail(plantId) {
-            const plants = await getAllPlants();
-            const plant = plants.find(p => p.id === plantId);
-            if (!plant) return navigateTo('home');
-
-            const entries = plant.entries || [];
-            const latestEntry = entries.length > 0 ? entries[entries.length - 1] : null;
-
-            // Header & Summary card
-            document.getElementById('header-title').textContent = plant.name;
-            document.getElementById('header-subtitle').textContent = `${entries.length} ${entries.length === 1 ? 'registro' : 'registros'}`;
-            
-            document.getElementById('detail-name').textContent = plant.name;
-            document.getElementById('detail-species').textContent = plant.species || (latestEntry?.species) || 'Saca una foto para identificar especie';
-            document.getElementById('detail-location').textContent = `📍 ${plant.location}`;
-            document.getElementById('detail-avatar').src = latestEntry ? latestEntry.image : getPlaceholderPlantSVG();
-
-            const badgeEl = document.getElementById('detail-status-badge');
-            const badgeStyle = getHealthBadgeStyles(latestEntry ? latestEntry.healthStatus : 'Sin revisar');
-            badgeEl.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badgeStyle.bg}`;
-            badgeEl.textContent = badgeStyle.label;
-
-            // Watering status box
-            const waterInfo = getWateringInfo(plant.lastWateredAt);
-            const waterBox = document.getElementById('detail-watering-box');
-            waterBox.className = `rounded-3xl p-4 shadow-xs border flex items-center justify-between gap-3 ${waterInfo.boxClass}`;
-            document.getElementById('detail-watering-text').textContent = waterInfo.detailTitle;
-            document.getElementById('detail-watering-sub').textContent = waterInfo.detailSub;
-
-            // Timeline
-            const countEl = document.getElementById('entries-count');
-            const emptyTimeline = document.getElementById('empty-timeline-state');
-            const timelineContainer = document.getElementById('timeline-container');
-
-            countEl.textContent = `${entries.length} ${entries.length === 1 ? 'registro' : 'registros'}`;
-
-            if (entries.length === 0) {
-                emptyTimeline.classList.remove('hidden');
-                timelineContainer.innerHTML = '';
-                return;
-            }
-
-            emptyTimeline.classList.add('hidden');
-
-            // Render newest first
-            const reversedEntries = [...entries].reverse();
-            timelineContainer.innerHTML = reversedEntries.map((entry, idx) => {
-                const isLatest = idx === 0;
-                const eBadge = getHealthBadgeStyles(entry.healthStatus);
-                const dateStr = new Date(entry.timestamp).toLocaleDateString('es-ES', {
-                    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-                });
-
-                return `
-                <div class="timeline-item relative pl-9">
-                    <div class="timeline-line"></div>
-                    <!-- Timeline Dot -->
-                    <div class="absolute left-1.5 top-1.5 w-4 h-4 rounded-full border-4 border-white shadow-xs ${isLatest ? 'bg-emerald-600 ring-2 ring-emerald-200' : 'bg-emerald-300'} z-10"></div>
-
-                    <div class="bg-white rounded-3xl p-4 shadow-xs border ${isLatest ? 'border-emerald-200' : 'border-slate-100'} space-y-3">
-                        <!-- Top Row: Date & Health Badge -->
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-semibold text-slate-500">${dateStr}</span>
-                            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full border ${eBadge.bg}">
-                                ${escapeHtml(eBadge.label)}
-                            </span>
-                        </div>
-
-                        <!-- Photo Snapshot -->
-                        <div class="relative rounded-2xl overflow-hidden bg-slate-100 border border-slate-100">
-                            <img src="${entry.image}" alt="Registro de planta" class="w-full max-h-72 object-cover">
-                            ${entry.daysSinceLast !== null && entry.daysSinceLast !== undefined ? `
-                                <span class="absolute bottom-2.5 left-2.5 bg-slate-900/75 backdrop-blur-xs text-white text-[11px] font-medium px-2.5 py-1 rounded-lg">
-                                    ⏱️ ${entry.daysSinceLast === 0 ? 'Mismo día' : `Hace ${entry.daysSinceLast} ${entry.daysSinceLast === 1 ? 'día' : 'días'} del anterior`}
-                                </span>
-                            ` : `
-                                <span class="absolute bottom-2.5 left-2.5 bg-emerald-800/85 backdrop-blur-xs text-white text-[11px] font-medium px-2.5 py-1 rounded-lg">
-                                    🌱 Primer registro
-                                </span>
-                            `}
-                        </div>
-
-                        <!-- Evolution Comparison Callout (if available) -->
-                        ${entry.evolutionComparison ? `
-                        <div class="bg-emerald-50/90 border border-emerald-200/80 rounded-2xl p-3 space-y-1">
-                            <p class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                                <span>📈</span> Evolución respecto a la foto anterior
-                            </p>
-                            <p class="text-xs text-emerald-950 leading-relaxed">${escapeHtml(entry.evolutionComparison)}</p>
-                        </div>
-                        ` : ''}
-
-                        <!-- Diagnosis Summary -->
-                        <div class="space-y-1">
-                            <p class="text-xs font-bold text-slate-800">Diagnóstico:</p>
-                            <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(entry.diagnosis)}</p>
-                        </div>
-
-                        <!-- Water & Light Pill Cards -->
-                        <div class="grid grid-cols-2 gap-2 pt-1">
-                            <div class="bg-sky-50/80 border border-sky-100 rounded-2xl p-2.5">
-                                <p class="text-[11px] font-bold text-sky-800 mb-0.5">💧 Riego / Agua</p>
-                                <p class="text-xs text-sky-950 leading-snug">${escapeHtml(entry.waterAdvice)}</p>
-                            </div>
-                            <div class="bg-amber-50/80 border border-amber-100 rounded-2xl p-2.5">
-                                <p class="text-[11px] font-bold text-amber-800 mb-0.5">☀️ Luz / Ambiente</p>
-                                <p class="text-xs text-amber-950 leading-snug">${escapeHtml(entry.lightAdvice)}</p>
-                            </div>
-                        </div>
-
-                        <!-- Actionable Care Tips -->
-                        ${entry.careTips && entry.careTips.length > 0 ? `
-                        <div class="pt-1 border-t border-slate-100">
-                            <p class="text-[11px] font-bold text-slate-700 mb-1.5">✅ Acciones recomendadas hoy:</p>
-                            <ul class="space-y-1">
-                                ${entry.careTips.map(tip => `
-                                    <li class="text-xs text-slate-600 flex items-start gap-1.5">
-                                        <span class="text-emerald-600 font-bold">•</span>
-                                        <span>${escapeHtml(tip)}</span>
-                                    </li>
-                                `).join('')}
-                            </ul>
-                        </div>
-                        ` : ''}
-                    </div>
-                </div>
-                `;
-            }).join('');
-        }
-
-        /**
-         * 7. CLIENT-SIDE IMAGE COMPRESSION (HTML5 CANVAS)
-         * Resizes photo to max 800px and converts to JPEG (0.7 quality)
-         */
-        function compressImageFile(file, maxDimension = 800, quality = 0.72) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        let width = img.width;
-                        let height = img.height;
-
-                        if (width > height) {
-                            if (width > maxDimension) {
-                                height = Math.round((height * maxDimension) / width);
-                                width = maxDimension;
-                            }
-                        } else {
-                            if (height > maxDimension) {
-                                width = Math.round((width * maxDimension) / height);
-                                height = maxDimension;
-                            }
-                        }
-
-                        const canvas = document.createElement('canvas');
-                        canvas.width = width;
-                        canvas.height = height;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, width, height);
-
-                        const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
-                        resolve(compressedDataUrl);
-                    };
-                    img.onerror = () => reject(new Error('No se pudo procesar la imagen.'));
-                    img.src = event.target.result;
-                };
-                reader.onerror = () => reject(new Error('Error al leer el archivo de imagen.'));
-                reader.readAsDataURL(file);
-            });
-        }
-
-        /**
-         * 8. GEMINI MULTIMODAL AI INTEGRATION (NEW + HISTORICAL COMPARISON)
-         */
-        async function handleImageUpload(event) {
-            const file = event.target.files[0];
-            // Reset input so user can re-take the exact same photo if needed
-            event.target.value = '';
-            if (!file || !currentPlantId) return;
-
-            const apiKey = getApiKey();
-            if (!apiKey) {
-                showToast('Configura primero tu API Key de Gemini.', 'error');
-                openSettingsModal();
-                return;
-            }
-
-            const overlay = document.getElementById('loading-overlay');
-            const loadingTitle = document.getElementById('loading-title');
-            const loadingSub = document.getElementById('loading-subtitle');
-
-            try {
-                overlay.classList.remove('hidden');
-                loadingTitle.textContent = 'Optimizando fotografía...';
-                loadingSub.textContent = 'Ajustando tamaño para análisis rápido.';
-
-                const compressedNewImage = await compressImageFile(file, 800, 0.72);
-
-                const plants = await getAllPlants();
-                const plant = plants.find(p => p.id === currentPlantId);
-                if (!plant) throw new Error('Planta no encontrada.');
-
-                const previousEntry = plant.entries && plant.entries.length > 0 
-                    ? plant.entries[plant.entries.length - 1] 
-                    : null;
-
-                loadingTitle.textContent = previousEntry 
-                    ? 'Comparando evolución con IA...' 
-                    : 'Identificando y diagnosticando...';
-                loadingSub.textContent = previousEntry
-                    ? 'Analizando cambios respecto a la última fotografía.'
-                    : 'Revisando especie, hidratación, luz y estado de las hojas.';
-
-                const aiResult = await callGeminiPlantDoctor({
-                    apiKey,
-                    plant,
-                    newImageBase64DataUrl: compressedNewImage,
-                    previousEntry
-                });
-
-                // Calculate elapsed days
-                let daysSinceLast = null;
-                if (previousEntry) {
-                    const diffMs = Date.now() - previousEntry.timestamp;
-                    daysSinceLast = Math.max(0, Math.round(diffMs / (1000 * 60 * 60 * 24)));
-                }
-
-                const newEntry = {
-                    id: 'entry_' + Date.now(),
-                    timestamp: Date.now(),
-                    image: compressedNewImage,
-                    species: aiResult.species || plant.species || 'Planta doméstica',
-                    healthStatus: aiResult.healthStatus || 'Bueno',
-                    diagnosis: aiResult.diagnosis || 'Análisis completado.',
-                    evolutionComparison: previousEntry ? (aiResult.evolutionComparison || 'Se observa continuidad respecto al registro anterior.') : null,
-                    waterAdvice: aiResult.waterAdvice || 'Mantener riego moderado.',
-                    lightAdvice: aiResult.lightAdvice || 'Luz indirecta brillante.',
-                    careTips: Array.isArray(aiResult.careTips) ? aiResult.careTips : [],
-                    daysSinceLast
-                };
-
-                if (!plant.species && aiResult.species) {
-                    plant.species = aiResult.species;
-                }
-                plant.entries = plant.entries || [];
-                plant.entries.push(newEntry);
-                plant.updatedAt = Date.now();
-
-                await savePlantRecord(plant);
-                await renderPlantDetail(plant.id);
-                showToast('¡Diagnóstico guardado en el historial!', 'success');
-
-            } catch (err) {
-                console.error(err);
-                showToast(err.message || 'Ocurrió un error al analizar la foto.', 'error');
-            } finally {
-                overlay.classList.add('hidden');
-            }
-        }
-
-        async function callGeminiPlantDoctor({ apiKey, plant, newImageBase64DataUrl, previousEntry }) {
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-            const extractBase64 = (dataUrl) => dataUrl.split(',')[1];
-            const parts = [];
-
-            if (!previousEntry) {
-                // FIRST ANALYSIS PROMPT
-                const promptText = `Eres un botánico experto y amigable que ayuda a cuidar plantas del hogar.
-El usuario acaba de registrar una planta llamada "${plant.name}" ubicada en "${plant.location}".
-Esta es su PRIMERA fotografía.
-
-Analiza la imagen y responde ÚNICAMENTE con un objeto JSON válido (sin bloques markdown \`\`\`json) con exactamente esta estructura:
-{
-  "species": "Nombre común y científico estimado de la planta",
-  "healthStatus": "Bueno" | "Atención" | "Crítico",
-  "diagnosis": "Explicación clara y cercana (2-3 oraciones) del estado general de la planta, color de hojas, turgencia o posibles signos de estrés/plagas.",
-  "evolutionComparison": null,
-  "waterAdvice": "Diagnóstico específico de agua (ej: 'Le falta agua, sustrato seco' o 'Exceso de humedad' o 'Hidratación óptima') y frecuencia sugerida.",
-  "lightAdvice": "Evaluación de iluminación según sus hojas y ubicación indicada.",
-  "careTips": ["Acción concreta 1", "Acción concreta 2", "Acción concreta 3"]
-}`;
-                parts.push({ text: promptText });
-                parts.push({
-                    inlineData: {
-                        mimeType: "image/jpeg",
-                        data: extractBase64(newImageBase64DataUrl)
-                    }
-                });
-            } else {
-                // COMPARATIVE FOLLOW-UP PROMPT
-                const daysElapsed = Math.max(0, Math.round((Date.now() - previousEntry.timestamp) / (1000 * 60 * 60 * 24)));
-                const prevDateStr = new Date(previousEntry.timestamp).toLocaleDateString('es-ES');
-
-                const promptText = `Eres un botánico experto que hace seguimiento evolutivo a la planta "${plant.name}" (${plant.species || 'especie por confirmar'}), ubicada en "${plant.location}".
-
-Te adjunto DOS imágenes:
-- IMAGEN 1 (ANTERIOR): Tomada el ${prevDateStr} (hace ${daysElapsed} días). Su estado era "${previousEntry.healthStatus}" y su diagnóstico previo fue: "${previousEntry.diagnosis}". Sus indicaciones de riego previas eran: "${previousEntry.waterAdvice}".
-- IMAGEN 2 (ACTUAL - HOY): La foto recién tomada hoy.
-
-Compara ambas imágenes con ojo clínico para detectar patrones de mejoría, estancamiento o deterioro (turgencia de hojas, manchas nuevas, brotes nuevos, amarilleamiento, caída, etc.).
-
-Responde ÚNICAMENTE con un objeto JSON válido (sin bloques markdown \`\`\`json) con exactamente esta estructura:
-{
-  "species": "${plant.species || 'Nombre común y científico de la planta'}",
-  "healthStatus": "Bueno" | "Atención" | "Crítico",
-  "evolutionComparison": "Comparación directa entre la foto anterior y la de hoy: qué mejoró, qué sigue igual o qué empeoró en estos ${daysElapsed} días.",
-  "diagnosis": "Estado actual detallado de la planta hoy (2-3 oraciones).",
-  "waterAdvice": "Evaluación actual de hidratación (si necesita agua hoy, si se recuperó del riego anterior o si hay exceso).",
-  "lightAdvice": "Recomendación actual de luz.",
-  "careTips": ["Paso práctico 1 para los próximos días", "Paso práctico 2"]
-}`;
-                parts.push({ text: promptText });
-                parts.push({
-                    inlineData: {
-                        mimeType: "image/jpeg",
-                        data: extractBase64(previousEntry.image)
-                    }
-                });
-                parts.push({
-                    inlineData: {
-                        mimeType: "image/jpeg",
-                        data: extractBase64(newImageBase64DataUrl)
-                    }
-                });
-            }
-
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts }],
-                    generationConfig: {
-                        temperature: 0.4,
-                        responseMimeType: "application/json"
-                    }
-                })
-            });
-
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                const apiMsg = errData?.error?.message || `Error HTTP ${response.status}`;
-                if (response.status === 400 || response.status === 403) {
-                    throw new Error('API Key inválida o sin permisos. Revísala en Configuración.');
-                }
-                throw new Error(`Error de Gemini: ${apiMsg}`);
-            }
-
-            const data = await response.json();
-            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!rawText) {
-                throw new Error('La IA no devolvió una respuesta válida. Intenta de nuevo.');
-            }
-
-            try {
-                // Clean potential markdown fences just in case
-                const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-                return JSON.parse(cleaned);
-            } catch (parseErr) {
-                console.error('JSON Parse Error:', rawText);
-                throw new Error('No se pudo interpretar el diagnóstico de la IA.');
-            }
-        }
-
-        /**
-         * 9. DATA BACKUP (EXPORT / IMPORT JSON)
-         */
-        async function exportDataJSON() {
-            try {
-                const plants = await getAllPlants();
-                const backup = {
-                    app: 'FloraGuard AI',
-                    version: 1,
-                    exportedAt: new Date().toISOString(),
-                    plants
-                };
-                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                const dateTag = new Date().toISOString().slice(0, 10);
-                a.href = url;
-                a.download = `floraguard-respaldo-${dateTag}.json`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-                showToast('Respaldo JSON descargado', 'success');
-            } catch (e) {
-                showToast('Error al exportar respaldo', 'error');
-            }
-        }
-
-        async function importDataJSON(event) {
-            const file = event.target.files[0];
-            event.target.value = '';
-            if (!file) return;
-
-            try {
-                const text = await file.text();
-                const parsed = JSON.parse(text);
-                const plantsToImport = Array.isArray(parsed) ? parsed : parsed.plants;
-
-                if (!Array.isArray(plantsToImport)) {
-                    throw new Error('Formato de archivo inválido.');
-                }
-
-                for (const p of plantsToImport) {
-                    if (p && p.id && p.name) {
-                        await savePlantRecord(p);
-                    }
-                }
-
-                closeModal('modal-settings');
-                await navigateTo('home');
-                showToast(`Se importaron ${plantsToImport.length} plantas`, 'success');
-            } catch (e) {
-                showToast('El archivo JSON no es válido.', 'error');
-            }
-        }
-
-        /**
-         * 10. UTILITY FUNCTIONS
-         */
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        function formatRelativeDate(timestamp) {
-            const diffMs = Date.now() - timestamp;
-            const mins = Math.floor(diffMs / 60000);
-            if (mins < 1) return 'Ahora mismo';
-            if (mins < 60) return `Hace ${mins} min`;
-            const hours = Math.floor(mins / 60);
-            if (hours < 24) return `Hace ${hours} h`;
-            const days = Math.floor(hours / 24);
-            if (days === 1) return 'Ayer';
-            if (days < 30) return `Hace ${days} días`;
-            return new Date(timestamp).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-        }
-    </script>
-</body>
-</html>
+  </div>
+
+  <!-- MODAL AJUSTES Y RESPALDO JSON -->
+  <div class="modal-backdrop" id="modalSettings">
+    <div class="modal">
+      <h3 style="margin-top: 0;">Ajustes y Respaldo</h3>
+
+      <label>API Key de Google AI Studio</label>
+      <input type="password" id="inputApiKey" placeholder="Pega tu API Key aquí" />
+
+      <label>Modelo de Gemini</label>
+      <input type="text" id="inputModel" value="gemini-3.8-flash" />
+      <div class="muted" style="margin-top: -6px; margin-bottom: 10px;">
