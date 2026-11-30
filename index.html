@@ -97,6 +97,12 @@
       gap: 6px;
     }
 
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+    }
+
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-blue { background: var(--accent); color: #fff; }
     .btn-soft { background: #edf2ed; color: var(--ink); }
@@ -322,7 +328,7 @@
     const DB_NAME = "FloraGuardDB_v1";
     const STORE_PLANTS = "plants";
     const DEFAULT_MODEL = "gemini-3.8-flash";
-    const MAX_RETRIES = 2; // 1 intento inicial + 2 reintentos automáticos = 3 intentos
+    const MAX_RETRIES = 2;
 
     let db = null;
     let currentPlantId = null;
@@ -518,10 +524,18 @@
         div.style.marginTop = idx === 0 ? "0" : "12px";
 
         const fechaFmt = new Date(log.createdAt).toLocaleString("es-CL");
+        const retryBtnHtml = log.pendingDiagnosis && log.imageDataUrl
+          ? `<div style="margin-top: 8px;"><button class="btn btn-soft btn-sm" onclick="retryLogDiagnosis('${plant.id}', '${log.id}')">🔄 Reintentar diagnóstico</button></div>`
+          : "";
+
         div.innerHTML = `
-          <div class="muted" style="margin-bottom: 6px; font-weight: 600;">${fechaFmt}</div>
+          <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
+            <span class="muted" style="font-weight: 600;">${fechaFmt}</span>
+            ${log.pendingDiagnosis ? `<span class="badge badge-warn">Diagnóstico pendiente</span>` : `<span class="badge badge-ok">Analizada</span>`}
+          </div>
           ${log.imageDataUrl ? `<img class="log-photo" src="${log.imageDataUrl}" alt="Registro" />` : ""}
           <div class="diagnosis">${escapeHtml(log.diagnosis)}</div>
+          ${retryBtnHtml}
         `;
         logsContainer.appendChild(div);
       });
@@ -585,7 +599,7 @@
     async function callGeminiWithRetry(endpoint, bodyObj) {
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         if (attempt > 0) {
-          const waitSec = attempt * 2; // 2s, luego 4s
+          const waitSec = attempt * 2;
           $("statusMsg").textContent = `Alta demanda en Gemini. Reintentando en ${waitSec}s (intento ${attempt + 1}/${MAX_RETRIES + 1})...`;
           await sleep(waitSec * 1000);
           $("statusMsg").textContent = `Consultando a Gemini (intento ${attempt + 1}/${MAX_RETRIES + 1})...`;
@@ -610,69 +624,121 @@
       }
     }
 
-    async function analyzePlantPhoto(file) {
-      showError("");
+    async function requestDiagnosisForImage(plant, currentDataUrl, previousLog) {
       const { apiKey, model } = getConfig();
       if (!apiKey) {
-        showError("Falta tu API Key. Toca el ícono ⚙️ arriba a la derecha y pégala.");
-        return;
+        throw new Error("Falta tu API Key. Toca el ícono ⚙️ arriba a la derecha y pégala.");
       }
 
+      const currentBase64 = currentDataUrl.split(",")[1];
+      const daysWatered = plant.lastWateredAt ? `${daysSince(plant.lastWateredAt)} días` : "sin registro reciente";
+      let prompt = `Eres un asistente botánico práctico. Analiza la foto de la planta "${plant.name}" (especie indicada: "${plant.species || "desconocida"}"). Último riego registrado: hace ${daysWatered}.\n`;
+
+      const parts = [];
+      if (previousLog && previousLog.imageDataUrl) {
+        const prevBase64 = previousLog.imageDataUrl.split(",")[1];
+        const prevDays = daysSince(previousLog.createdAt);
+        prompt += `Compara con la foto anterior tomada hace ${prevDays} día(s), cuyo diagnóstico previo fue:\n"${previousLog.diagnosis}"\n\nResponde en español con secciones claras:\n1. Identificación y estado actual\n2. Evolución respecto a la foto anterior (qué mejoró, empeoró o se mantiene)\n3. Riego y cuidados concretos hoy (falta agua, exceso de agua, luz, sustrato o plagas)`;
+        parts.push({ text: prompt });
+        parts.push({ inlineData: { mimeType: "image/jpeg", data: prevBase64 } });
+        parts.push({ inlineData: { mimeType: "image/jpeg", data: currentBase64 } });
+      } else {
+        prompt += `Es el primer registro de esta planta.\nResponde en español con secciones claras:\n1. Identificación probable de la planta\n2. Estado visual actual\n3. Riego y cuidados concretos hoy (falta agua, exceso de agua, luz, sustrato o plagas)`;
+        parts.push({ text: prompt });
+        parts.push({ inlineData: { mimeType: "image/jpeg", data: currentBase64 } });
+      }
+
+      const modelName = model.startsWith("models/") ? model.slice(7) : model;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const data = await callGeminiWithRetry(endpoint, { contents: [{ parts }] });
+      return (
+        data?.candidates?.[0]?.content?.parts
+          ?.map((p) => p.text || "")
+          .join("\n")
+          .trim() || "No se recibió texto de diagnóstico."
+      );
+    }
+
+    async function retryLogDiagnosis(plantId, logId) {
+      showError("");
+      const plants = await getAllPlants();
+      const plant = plants.find((p) => p.id === plantId);
+      if (!plant) return;
+
+      const logs = plant.logs || [];
+      const idx = logs.findIndex((l) => l.id === logId);
+      if (idx === -1) return;
+
+      const targetLog = logs[idx];
+      if (!targetLog.imageDataUrl) return;
+
+      const previousLog = logs.slice(idx + 1).find((l) => !l.pendingDiagnosis && l.imageDataUrl) || null;
+      $("statusMsg").textContent = "Reintentando diagnóstico para la foto guardada...";
+
+      try {
+        const text = await requestDiagnosisForImage(plant, targetLog.imageDataUrl, previousLog);
+        targetLog.diagnosis = text;
+        targetLog.pendingDiagnosis = false;
+        await putPlant(plant);
+        $("statusMsg").textContent = "Diagnóstico actualizado en el historial.";
+        await renderDetail(plant.id);
+      } catch (err) {
+        targetLog.diagnosis = `Foto guardada. Diagnóstico pendiente (${err.message || "error de conexión"}). Toca "Reintentar diagnóstico" más tarde.`;
+        targetLog.pendingDiagnosis = true;
+        await putPlant(plant);
+        $("statusMsg").textContent = "";
+        showError(err.message || "No se pudo completar el diagnóstico.");
+        await renderDetail(plant.id);
+      }
+    }
+
+    async function analyzePlantPhoto(file) {
+      showError("");
       const plants = await getAllPlants();
       const plant = plants.find((p) => p.id === currentPlantId);
       if (!plant) return;
 
-      $("statusMsg").textContent = "Comprimiendo imagen y consultando a Gemini...";
+      $("statusMsg").textContent = "Comprimiendo y guardando foto en el historial...";
+
+      let compressed;
+      try {
+        compressed = await compressImage(file);
+      } catch (err) {
+        $("statusMsg").textContent = "";
+        showError("No se pudo procesar la imagen seleccionada.");
+        return;
+      }
+
+      const previousLog = (plant.logs || []).find((l) => !l.pendingDiagnosis && l.imageDataUrl) || (plant.logs && plant.logs[0]) || null;
+      const newLog = {
+        id: "log_" + Date.now(),
+        createdAt: new Date().toISOString(),
+        imageDataUrl: compressed.dataUrl,
+        diagnosis: "Foto guardada. Analizando con Gemini...",
+        pendingDiagnosis: true
+      };
+
+      plant.logs = [newLog, ...(plant.logs || [])];
+      await putPlant(plant);
+      await renderDetail(plant.id);
+
+      $("statusMsg").textContent = "Consultando a Gemini...";
 
       try {
-        const compressed = await compressImage(file);
-        const logs = plant.logs || [];
-        const prevLog = logs[0] || null;
-
-        const daysWatered = plant.lastWateredAt ? `${daysSince(plant.lastWateredAt)} días` : "sin registro reciente";
-        let prompt = `Eres un asistente botánico práctico. Analiza la foto de la planta "${plant.name}" (especie indicada: "${plant.species || "desconocida"}"). Último riego registrado: hace ${daysWatered}.\n`;
-
-        const parts = [];
-        if (prevLog && prevLog.imageDataUrl) {
-          const prevBase64 = prevLog.imageDataUrl.split(",")[1];
-          const prevDays = daysSince(prevLog.createdAt);
-          prompt += `Compara con la foto anterior tomada hace ${prevDays} día(s), cuyo diagnóstico previo fue:\n"${prevLog.diagnosis}"\n\nResponde en español con secciones claras:\n1. Identificación y estado actual\n2. Evolución respecto a la foto anterior (qué mejoró, empeoró o se mantiene)\n3. Riego y cuidados concretos hoy (falta agua, exceso de agua, luz, sustrato o plagas)`;
-          parts.push({ text: prompt });
-          parts.push({ inlineData: { mimeType: "image/jpeg", data: prevBase64 } });
-          parts.push({ inlineData: { mimeType: compressed.mimeType, data: compressed.base64 } });
-        } else {
-          prompt += `Es el primer registro de esta planta.\nResponde en español con secciones claras:\n1. Identificación probable de la planta\n2. Estado visual actual\n3. Riego y cuidados concretos hoy (falta agua, exceso de agua, luz, sustrato o plagas)`;
-          parts.push({ text: prompt });
-          parts.push({ inlineData: { mimeType: compressed.mimeType, data: compressed.base64 } });
-        }
-
-        const modelName = model.startsWith("models/") ? model.slice(7) : model;
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-        const data = await callGeminiWithRetry(endpoint, { contents: [{ parts }] });
-
-        const text =
-          data?.candidates?.[0]?.content?.parts
-            ?.map((p) => p.text || "")
-            .join("\n")
-            .trim() || "No se recibió texto de diagnóstico.";
-
-        plant.logs = [
-          {
-            id: "log_" + Date.now(),
-            createdAt: new Date().toISOString(),
-            imageDataUrl: compressed.dataUrl,
-            diagnosis: text
-          },
-          ...logs
-        ];
-
+        const text = await requestDiagnosisForImage(plant, compressed.dataUrl, previousLog);
+        newLog.diagnosis = text;
+        newLog.pendingDiagnosis = false;
         await putPlant(plant);
         $("statusMsg").textContent = "Diagnóstico guardado en el historial.";
         await renderDetail(plant.id);
       } catch (err) {
+        newLog.diagnosis = `Foto guardada en el historial, pero no se pudo obtener el diagnóstico ahora (${err.message || "alta demanda"}). Puedes reintentarlo sin sacar otra foto.`;
+        newLog.pendingDiagnosis = true;
+        await putPlant(plant);
         $("statusMsg").textContent = "";
         showError(err.message || "Error al analizar la foto.");
+        await renderDetail(plant.id);
       }
     }
 
