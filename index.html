@@ -378,10 +378,10 @@
       <label>API Key de Google AI Studio</label>
       <input type="password" id="inputApiKey" placeholder="Pega tu API Key aquí" />
 
-      <label>Modelo de Gemini</label>
-      <input type="text" id="inputModel" value="gemini-3.8-flash" />
+      <label>Modelo principal de Gemini</label>
+      <input type="text" id="inputModel" value="gemini-3.5-flash-lite" />
       <div class="muted" style="margin-top: -6px; margin-bottom: 10px;">
-        Por defecto: <code>gemini-3.8-flash</code>.
+        Por defecto: <code>gemini-3.5-flash-lite</code> (con fallback automático a Flash-Lite / Flash).
       </div>
 
       <button class="btn btn-primary" style="width: 100%; margin-bottom: 14px;" id="btnSaveSettings">
@@ -407,8 +407,9 @@
   <script>
     const DB_NAME = "FloraGuardDB_v1";
     const STORE_PLANTS = "plants";
-    const DEFAULT_MODEL = "gemini-3.8-flash";
-    const MAX_RETRIES = 2;
+    const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"];
+    const MAX_RETRIES_PER_MODEL = 1;
 
     let db = null;
     let currentPlantId = null;
@@ -719,34 +720,38 @@
         .replace(/"/g, "&quot;");
     }
 
-    function compressImage(file, maxSide = 900, quality = 0.72) {
+    function compressDataUrl(sourceDataUrl, maxSide = 640, quality = 0.58) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxSide || height > maxSide) {
+            if (width > height) {
+              height = Math.round((height * maxSide) / width);
+              width = maxSide;
+            } else {
+              width = Math.round((width * maxSide) / height);
+              height = maxSide;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          const base64 = dataUrl.split(",")[1];
+          resolve({ dataUrl, base64, mimeType: "image/jpeg" });
+        };
+        img.onerror = reject;
+        img.src = sourceDataUrl;
+      });
+    }
+
+    function compressImage(file, maxSide = 800, quality = 0.68) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            let { width, height } = img;
-            if (width > maxSide || height > maxSide) {
-              if (width > height) {
-                height = Math.round((height * maxSide) / width);
-                width = maxSide;
-              } else {
-                width = Math.round((width * maxSide) / height);
-                height = maxSide;
-              }
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            const base64 = dataUrl.split(",")[1];
-            resolve({ dataUrl, base64, mimeType: "image/jpeg" });
-          };
-          img.onerror = reject;
-          img.src = ev.target.result;
-        };
+        reader.onload = (ev) => compressDataUrl(ev.target.result, maxSide, quality).then(resolve).catch(reject);
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
@@ -762,36 +767,72 @@
         m.includes("overloaded") ||
         m.includes("unavailable") ||
         m.includes("try again later") ||
-        m.includes("temporarily")
+        m.includes("temporarily") ||
+        m.includes("quota") ||
+        m.includes("rate")
       );
     }
 
-    async function callGeminiWithRetry(endpoint, bodyObj) {
-      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-        if (attempt > 0) {
-          const waitSec = attempt * 2;
-          $("statusMsg").textContent = `Alta demanda en Gemini. Reintentando en ${waitSec}s (intento ${attempt + 1}/${MAX_RETRIES + 1})...`;
-          await sleep(waitSec * 1000);
-          $("statusMsg").textContent = `Consultando a Gemini (intento ${attempt + 1}/${MAX_RETRIES + 1})...`;
-        }
+    function getModelChain(configuredModel) {
+      const clean = (configuredModel || DEFAULT_MODEL).startsWith("models/")
+        ? configuredModel.slice(7)
+        : (configuredModel || DEFAULT_MODEL);
+      const chain = [clean, ...FALLBACK_MODELS];
+      return [...new Set(chain.filter(Boolean))];
+    }
 
-        const resp = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(bodyObj)
-        });
+    async function callGeminiWithFallback(apiKey, configuredModel, bodyObj) {
+      const models = getModelChain(configuredModel);
+      let lastError = null;
 
-        const data = await resp.json();
-        if (resp.ok) {
-          return data;
-        }
+      for (let mIdx = 0; mIdx < models.length; mIdx++) {
+        const modelName = models[mIdx];
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-        const apiMsg = (data && data.error && data.error.message) || `Error HTTP ${resp.status}`;
-        if (attempt < MAX_RETRIES && isTransientError(resp.status, apiMsg)) {
-          continue;
+        for (let attempt = 0; attempt <= MAX_RETRIES_PER_MODEL; attempt++) {
+          if (attempt === 0) {
+            $("statusMsg").textContent = mIdx === 0
+              ? `Consultando a Gemini (${modelName})...`
+              : `Probando modelo alternativo (${modelName})...`;
+          } else {
+            const waitSec = attempt * 2;
+            $("statusMsg").textContent = `Alta demanda en ${modelName}. Reintentando en ${waitSec}s...`;
+            await sleep(waitSec * 1000);
+          }
+
+          const resp = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(bodyObj)
+          });
+
+          const data = await resp.json();
+          if (resp.ok) {
+            return { data, usedModel: modelName };
+          }
+
+          const apiMsg = (data && data.error && data.error.message) || `Error HTTP ${resp.status}`;
+          lastError = new Error(`Error de Gemini (${modelName}): ${apiMsg}`);
+
+          if (attempt < MAX_RETRIES_PER_MODEL && isTransientError(resp.status, apiMsg)) {
+            continue;
+          }
+
+          // Si el error es transitorio y hay otro modelo en fallback, pasamos al siguiente modelo
+          if (isTransientError(resp.status, apiMsg) && mIdx < models.length - 1) {
+            break;
+          }
+
+          // Si el modelo configurado no existe/no está disponible (404/400), intentamos el siguiente si queda alguno
+          if ((resp.status === 404 || resp.status === 400) && mIdx < models.length - 1) {
+            break;
+          }
+
+          throw lastError;
         }
-        throw new Error(`Error de Gemini: ${apiMsg}`);
       }
+
+      throw lastError || new Error("No se obtuvo respuesta de Gemini.");
     }
 
     async function requestDiagnosisForImage(plant, currentDataUrl, previousLog) {
@@ -800,7 +841,7 @@
         throw new Error("Falta tu API Key. Toca el ícono ⚙️ arriba a la derecha y pégala.");
       }
 
-      const currentBase64 = currentDataUrl.split(",")[1];
+      const currentSmall = await compressDataUrl(currentDataUrl, 760, 0.65);
       const daysWatered = plant.lastWateredAt ? `${daysSince(plant.lastWateredAt)} días` : "sin registro reciente";
       const lastWater = (plant.wateringLogs && plant.wateringLogs[0]) || null;
       const waterDetailStr = lastWater ? `${daysWatered} (última cantidad: ${lastWater.amount})` : daysWatered;
@@ -809,28 +850,26 @@
 
       const parts = [];
       if (previousLog && previousLog.imageDataUrl) {
-        const prevBase64 = previousLog.imageDataUrl.split(",")[1];
+        const prevSmall = await compressDataUrl(previousLog.imageDataUrl, 640, 0.58);
         const prevDays = daysSince(previousLog.createdAt);
         prompt += `Compara con la foto anterior tomada hace ${prevDays} día(s), cuyo diagnóstico previo fue:\n"${previousLog.diagnosis}"\n\nResponde en español con secciones claras:\n1. Identificación y estado actual\n2. Evolución respecto a la foto anterior (qué mejoró, empeoró o se mantiene)\n3. Riego y cuidados concretos hoy (falta agua, exceso de agua, luz, sustrato o plagas)`;
         parts.push({ text: prompt });
-        parts.push({ inlineData: { mimeType: "image/jpeg", data: prevBase64 } });
-        parts.push({ inlineData: { mimeType: "image/jpeg", data: currentBase64 } });
+        parts.push({ inlineData: { mimeType: prevSmall.mimeType, data: prevSmall.base64 } });
+        parts.push({ inlineData: { mimeType: currentSmall.mimeType, data: currentSmall.base64 } });
       } else {
         prompt += `Es el primer registro de esta planta.\nResponde en español con secciones claras:\n1. Identificación probable de la planta\n2. Estado visual actual\n3. Riego y cuidados concretos hoy (falta agua, exceso de agua, luz, sustrato o plagas)`;
         parts.push({ text: prompt });
-        parts.push({ inlineData: { mimeType: "image/jpeg", data: currentBase64 } });
+        parts.push({ inlineData: { mimeType: currentSmall.mimeType, data: currentSmall.base64 } });
       }
 
-      const modelName = model.startsWith("models/") ? model.slice(7) : model;
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-      const data = await callGeminiWithRetry(endpoint, { contents: [{ parts }] });
-      return (
+      const { data, usedModel } = await callGeminiWithFallback(apiKey, model, { contents: [{ parts }] });
+      const text =
         data?.candidates?.[0]?.content?.parts
           ?.map((p) => p.text || "")
           .join("\n")
-          .trim() || "No se recibió texto de diagnóstico."
-      );
+          .trim() || "No se recibió texto de diagnóstico.";
+
+      return `${text}\n\n[Modelo usado: ${usedModel}]`;
     }
 
     async function retryLogDiagnosis(plantId, logId) {
@@ -876,7 +915,7 @@
 
       let compressed;
       try {
-        compressed = await compressImage(file);
+        compressed = await compressImage(file, 800, 0.68);
       } catch (err) {
         $("statusMsg").textContent = "";
         showError("No se pudo procesar la imagen seleccionada.");
@@ -895,8 +934,6 @@
       plant.logs = [newLog, ...(plant.logs || [])];
       await putPlant(plant);
       await renderDetail(plant.id);
-
-      $("statusMsg").textContent = "Consultando a Gemini...";
 
       try {
         const text = await requestDiagnosisForImage(plant, compressed.dataUrl, previousLog);
